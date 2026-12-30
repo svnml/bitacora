@@ -9,6 +9,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [Observability](labs/observabilidad/README.md) | Ready |
 | [Ingress with TLS](labs/ingress/README.md) | Ready |
 | [CI/CD](labs/cicd/README.md) | Ready |
+| [Queues and DLQ](labs/colas/README.md) (Go, SQS) | Ready |
 
 ## Run it
 
@@ -26,6 +27,9 @@ make abrir    # http://localhost:8088
 make desplegar LAB=daemonset        # deploy another lab
 make desplegar LAB=observabilidad   # Prometheus and Grafana, watches the other two
 make desplegar LAB=ingress          # HTTPS at https://bitacora.localhost:8443
+make desplegar LAB=colas            # Go consumer with an SQS emulator
+make cola ORDEN="enviar pedido 5"   # send orders; also: estado, devolver
+make probar-colas                   # unit-test the Go consumer (Go 1.27)
 make probar-alertas                 # unit-test the alert rules, no cluster needed
 make revisar                        # validate workflows, manifests and alert rules
 make ci-local                       # run the GitHub Actions workflow locally with act
@@ -35,7 +39,7 @@ make abajo    # delete the cluster
 ## How it works
 
 - `labs/<name>/manifests/` holds the manifests that are actually deployed.
-- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`. The site resolves line numbers from the manifest itself, and a test fails if a path stops existing.
+- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`, or to a Go function. The site resolves line numbers from the file itself, and a test fails if a path stops existing.
 - `labs/<name>/README.md` is the study guide, readable here or on the site.
 - `web/` is the React app. It is also the workload the Deployment lab runs.
 

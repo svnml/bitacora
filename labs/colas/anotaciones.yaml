@@ -1,0 +1,189 @@
+# Explicaciones del código. En los YAML, "ruta" apunta a un campo.
+# En los .go, a una función o tipo, "Atender", o a lo que se menciona dentro, "Atender/Reclamar".
+# La web calcula las líneas sola y una prueba falla si la ruta deja de existir.
+
+- archivo: procesar.go
+  ruta: Procesador
+  titulo: El caso de uso y lo que necesita
+  texto: Cola, Registro y Cobrador son interfaces. Este código no sabe si detrás hay SQS, Valkey o una versión en memoria. Eso es arquitectura hexagonal; las reglas al centro y la tecnología alrededor.
+  siFalta: Con el cliente de SQS metido aquí, no podrías probar las reglas sin una cola real, ni cambiarla sin tocar el negocio.
+
+- archivo: procesar.go
+  ruta: Escuchar
+  titulo: El ciclo del consumidor
+  texto: Pide mensajes sin parar hasta recibir la señal de apagado. Si la cola no contesta, espera un segundo y vuelve a intentar.
+  siFalta: Es el programa. Sin la pausa ante errores, una caída de la cola lo haría girar en vacío gastando CPU.
+
+- archivo: procesar.go
+  ruta: Escuchar/WithoutCancel
+  titulo: Terminar lo que ya empezó
+  texto: Cuando Kubernetes pide cerrar, no se corta ni el cobro en curso ni la espera de un mensaje. La primera versión sí cortaba la espera, y la cola le entregaba mensajes a una conexión que ya nadie leía.
+  siFalta: Cada despliegue puede gastar un intento de un mensaje sano y demorarlo 10 segundos. Con mala suerte, un pedido válido termina en la DLQ.
+
+- archivo: procesar.go
+  ruta: Atender/Leer
+  titulo: Un mensaje que nunca servirá
+  texto: No se borra ni se corrige; se deja volver. Al tercer intento, la cola lo aparta en la DLQ, donde alguien puede revisarlo.
+  siFalta: Si lo borraras, perderías un pedido real que quizás venía mal por un error tuyo.
+
+- archivo: procesar.go
+  ruta: Atender/Reclamar
+  titulo: ¿Alguien ya lo hizo?
+  texto: SQS estándar entrega cada mensaje al menos una vez, así que tarde o temprano habrá repetidos. Antes de cobrar se pregunta por el id del pedido, no por el del mensaje, porque el mismo pedido puede venir en dos mensajes distintos.
+  siFalta: Un mensaje repetido se cobra dos veces.
+
+- archivo: procesar.go
+  ruta: Atender/Cobrar
+  titulo: El efecto
+  texto: Si falla, suelta el pedido para que el próximo intento pueda tomarlo. Si resulta, recién entonces se confirma y se borra el mensaje. Ese orden importa.
+  siFalta: Si el mensaje se borrara antes de cobrar y el proceso muriera entre medio, el pedido se perdería sin dejar rastro.
+
+- archivo: procesar.go
+  ruta: Espera
+  titulo: Esperar cada vez más
+  texto: 2, 4, 8 segundos. Si una dependencia está caída, insistir de inmediato no ayuda y puede impedir que se recupere.
+  siFalta: Los tres intentos se gastarían en un instante, y una falla de segundos llenaría la DLQ de mensajes buenos.
+
+- archivo: puertos.go
+  ruta: Cola
+  titulo: Un puerto
+  texto: Lo define quien lo usa, no quien lo implementa. Por eso habla de borrar y posponer, y no de ReceiptHandle ni de otros detalles de SQS.
+  siFalta: Cambiar SQS por otra cola obligaría a reescribir el caso de uso.
+
+- archivo: puertos.go
+  ruta: Mensaje
+  titulo: Mensaje no es lo mismo que pedido
+  texto: Un mensaje es una entrega. El recibo identifica esa entrega y cambia cada vez; es lo que se usa para borrarla.
+  siFalta: Sin los intentos, no se podría calcular cuánto esperar antes del siguiente.
+
+- archivo: puertos.go
+  ruta: Registro
+  titulo: Tres pasos, no uno
+  texto: Reclamar, confirmar y soltar. Con solo "ya se hizo" quedaría un hueco; dos consumidores podrían preguntar a la vez, recibir "no" y cobrar ambos.
+  siFalta: No habría forma de compartir entre réplicas qué se procesó.
+
+- archivo: pedido.go
+  ruta: Leer
+  titulo: Desconfiar de lo que llega
+  texto: Quien envía el mensaje puede tener errores o una versión distinta. Se valida al entrar, y de ahí en adelante el resto del código puede confiar.
+  siFalta: Un total negativo terminaría en un cobro al revés.
+
+- archivo: pedido.go
+  ruta: ErrInvalido
+  titulo: Falla permanente o pasajera
+  texto: Distinguirlas es la base de los reintentos. Un pedido inválido fallará siempre; una conexión caída, no.
+  siFalta: Tratarías igual un dato malo y un corte de red, y las métricas no dirían cuál de los dos ocurre.
+
+- archivo: sqs.go
+  ruta: NuevaSQS/WithDialerOptions
+  titulo: Un límite para cada conexión
+  texto: Se agregó tras un problema real. Al desplegar, los consumidores partieron antes que la cola y quedaron detenidos 30 segundos esperando una conexión que nadie contestaba.
+  siFalta: Se usa el límite del SDK, que resultó demasiado largo. Toda llamada de red necesita uno pensado para tu caso.
+
+- archivo: sqs.go
+  ruta: Recibir/WaitTimeSeconds
+  titulo: Espera larga
+  texto: La petición queda abierta hasta 10 segundos y responde en cuanto llega algo.
+  siFalta: Preguntaría sin parar y recibiría vacío casi siempre. En AWS se paga por petición, así que es dinero gastado en nada.
+
+- archivo: sqs.go
+  ruta: Recibir/MaxNumberOfMessages
+  titulo: De a uno
+  texto: El plazo de un mensaje corre desde que se recibe. Si tomas diez y los procesas en orden, el último puede vencer antes de empezar. De a uno es más lento, pero seguro.
+  siFalta: También es 1. Subirlo a 10 baja el costo, si procesas en paralelo y ajustas el plazo.
+
+- archivo: sqs.go
+  ruta: Posponer
+  titulo: Cambiar cuándo vuelve
+  texto: SQS no tiene "reintentar en 4 segundos". Se logra cambiando el visibility timeout de esa entrega.
+  siFalta: Cada reintento esperaría siempre el plazo completo de la cola.
+
+- archivo: sqs.go
+  ruta: Devolver
+  titulo: Vaciar la DLQ
+  texto: Mueve los mensajes de vuelta a la cola original. Se usa después de corregir la causa; antes, solo darían otra vuelta.
+  siFalta: Tendrías que leerlos y reenviarlos a mano.
+
+- archivo: valkey.go
+  ruta: NuevoValkey/DialerRetries
+  titulo: Un solo lugar para reintentar
+  texto: Si no logra conectarse en 2 segundos, falla. De reintentar se encarga la cola, que espera cada vez más y tiene un límite.
+  siFalta: El cliente insiste por su cuenta. Al probar este lab con Valkey caído, pasó más de 25 segundos sin avisar, mientras el plazo del mensaje ya había vencido.
+
+- archivo: valkey.go
+  ruta: Reclamar
+  titulo: Que solo uno gane
+  texto: SET con NX escribe solo si la clave no existe, en una única operación. Si dos consumidores llegan juntos, uno recibe "libre" y el otro "en curso".
+  siFalta: Con un GET y después un SET, ambos podrían leer "libre" antes de que alguno escriba.
+
+- archivo: valkey.go
+  ruta: Confirmar
+  titulo: Cuánto recordar
+  texto: 4 días, lo mismo que SQS guarda un mensaje por defecto. Pasado ese tiempo ya no puede volver un repetido de la cola.
+  siFalta: Sin vencimiento, el registro crecería hasta llenar la memoria.
+
+- archivo: valkey.go
+  ruta: Cobrar
+  titulo: Un cobro de mentira
+  texto: Anota cuántas veces se cobró cada pedido, para que un cobro doble se note. En la vida real sería una llamada al medio de pago, enviando el id como clave de idempotencia.
+  siFalta: No tendrías cómo comprobar que la protección funciona.
+
+- archivo: cola.yaml
+  ruta: ConfigMap/data
+  titulo: Las colas y su DLQ
+  texto: defaultVisibilityTimeout es el plazo para procesar; mientras corre, nadie más ve el mensaje. maxReceiveCount son los intentos antes de apartarlo. En AWS esto se define con Terraform, con los mismos nombres.
+  siFalta: Sin DLQ, un mensaje defectuoso se reintenta hasta que vence, 4 días por defecto, ocupando a los consumidores.
+
+- archivo: cola.yaml
+  ruta: Deployment/spec.strategy
+  titulo: Nunca dos a la vez
+  texto: Recreate apaga la versión antigua antes de encender la nueva. Este emulador guarda los mensajes en memoria, y dos copias serían dos colas distintas.
+  siFalta: Durante un despliegue, unos mensajes irían a una copia y otros a la otra.
+
+- archivo: cola.yaml
+  ruta: Deployment/spec.template.spec.containers.0.image
+  titulo: SQS sin AWS
+  texto: ElasticMQ habla el mismo protocolo que SQS, así que el código en Go es el mismo que usarías en AWS. Si se reinicia, pierde los mensajes; SQS los guarda en varios centros de datos.
+  siFalta: Es obligatoria.
+
+- archivo: consumidor.yaml
+  ruta: spec.replicas
+  titulo: Más consumidores, más rápido
+  texto: Se reparten los mensajes sin configurar nada. Para ajustarlos solos según el largo de la cola se usa KEDA; el uso de CPU no sirve, porque un consumidor que espera casi no gasta.
+  siFalta: Es 1, y si ese pod cae, la cola crece hasta que vuelva.
+
+- archivo: consumidor.yaml
+  ruta: spec.template.spec.terminationGracePeriodSeconds
+  titulo: Tiempo para cerrar bien
+  texto: Desde que recibe la señal tiene 30 segundos para terminar el pedido en curso. Debe ser mayor que lo que tarda el más lento.
+  siFalta: También son 30 segundos. Aquí queda escrito porque el diseño depende de ese valor.
+
+- archivo: consumidor.yaml
+  ruta: spec.template.spec.containers.0.env
+  titulo: Qué cambia entre tu máquina y AWS
+  texto: Solo esta configuración. Las llaves "local" son de mentira, porque el emulador no las revisa. En EKS no pondrías ninguna; el pod recibe permisos temporales por su ServiceAccount, con IRSA o Pod Identity.
+  siFalta: Sin AWS_ENDPOINT_URL_SQS, el SDK llamaría al SQS real.
+
+- archivo: consumidor.yaml
+  ruta: spec.template.spec.containers.0.livenessProbe
+  titulo: Vivo no es lo mismo que útil
+  texto: Solo comprueba que el proceso responde, no que la cola funcione. Es a propósito; si dependiera de la cola, una caída suya reiniciaría a todos los consumidores sin arreglar nada.
+  siFalta: Un proceso colgado se quedaría así hasta que alguien lo note.
+
+- archivo: valkey.yaml
+  ruta: Deployment/spec.template.spec.containers.0.args
+  titulo: Un registro que no olvida en silencio
+  texto: noeviction rechaza escrituras si se llena la memoria, en vez de borrar claves antiguas. Aquí no guarda en disco; en producción debería, o usar la base de datos del propio negocio.
+  siFalta: Con otra política podría borrar un pedido ya cobrado, y un repetido se cobraría de nuevo.
+
+- archivo: valkey.yaml
+  ruta: Service/spec
+  titulo: Dirección fija
+  texto: Los consumidores lo encuentran como "valkey:6379".
+  siFalta: Tendrían que conocer la IP del pod, que cambia cada vez que se recrea.
+
+- archivo: namespace.yaml
+  ruta: metadata.labels
+  titulo: Reglas estrictas
+  texto: Kubernetes rechaza cualquier pod de este namespace que corra como root o pida permisos extra.
+  siFalta: Nada lo impediría, y un descuido pasaría inadvertido.

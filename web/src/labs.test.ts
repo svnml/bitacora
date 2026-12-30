@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAllDocuments } from 'yaml'
-import { labs } from './labs'
+import { colorearGo, ubicarGo } from './go'
+import { labs, ubicarEn } from './labs'
 import { capitulo, secciones } from './secciones'
 import { colorear, ubicar } from './yaml'
 
@@ -8,7 +9,7 @@ describe.each(labs)('lab $id', (lab) => {
   it.each(lab.anotaciones)('$archivo tiene $ruta', (a) => {
     const archivo = lab.archivos.find((f) => f.nombre === a.archivo)
     expect(archivo).toBeDefined()
-    expect(ubicar(archivo!.fuente, a.ruta)).not.toBeNull()
+    expect(ubicarEn(a.archivo, archivo!.fuente, a.ruta)).not.toBeNull()
     expect(a.titulo && a.texto && a.siFalta).toBeTruthy()
   })
 
@@ -30,14 +31,26 @@ describe('ubicar', () => {
   })
 })
 
+it('ubicarGo encuentra funciones, métodos, tipos y lo que mencionan', () => {
+  const go = '// A no es esto\nfunc A() {\n\tif x {\n\t\tB()\n\t}\n}\n\nfunc (p P) B() int { return 1 }\ntype C interface {\n\tD()\n}\n'
+  expect(ubicarGo(go, 'A')).toEqual({ desde: 2, hasta: 6 })
+  expect(ubicarGo(go, 'A/x')).toEqual({ desde: 3, hasta: 5 })
+  expect(ubicarGo(go, 'A/B')).toEqual({ desde: 4, hasta: 4 })
+  expect(ubicarGo(go, 'B')).toEqual({ desde: 8, hasta: 8 })
+  expect(ubicarGo(go, 'C')).toEqual({ desde: 9, hasta: 11 })
+  expect(ubicarGo(go, 'A/D')).toBeNull()
+  expect(ubicarGo(go, 'Z')).toBeNull()
+})
+
 it('colorear no pierde texto', () => {
   for (const f of labs.flatMap((l) => l.archivos))
-    for (const linea of f.fuente.split('\n')) expect(colorear(linea).map((t) => t.valor).join('')).toBe(linea)
+    for (const linea of f.fuente.split('\n'))
+      for (const pintar of [colorear, colorearGo]) expect(pintar(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
 // CI/CD no despliega Services propios.
 it.each(labs.filter((l) => l.id !== 'cicd'))('en $id, cada Service calza con los pods de su carga', (lab) => {
-  const objetos = lab.archivos.flatMap((f) => parseAllDocuments(f.fuente).map((d) => d.toJS()))
+  const objetos = lab.archivos.filter((f) => /ya?ml$/.test(f.nombre)).flatMap((f) => parseAllDocuments(f.fuente).map((d) => d.toJS()))
   const cargas = objetos.filter((o) => o.spec?.template), servicios = objetos.filter((o) => o.kind === 'Service')
   expect(servicios.length).toBeGreaterThan(0)
   for (const s of servicios) {

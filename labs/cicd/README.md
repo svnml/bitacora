@@ -4,11 +4,12 @@
 
 **CI** (integración continua) prueba cada cambio de forma automática antes de aceptarlo. **CD** (entrega continua) deja lista para usar cada versión que pasó las pruebas.
 
-Este lab usa GitHub Actions. El workflow tiene cinco trabajos, y cada uno detecta lo que los anteriores no ven:
+Este lab usa GitHub Actions. El workflow tiene seis trabajos, y cada uno detecta lo que los anteriores no ven:
 
 | Trabajo | Qué detecta |
 |---|---|
 | web | Errores de tipos y pruebas rotas |
+| colas | Pruebas de Go rotas o vulnerabilidades en la imagen del consumidor |
 | manifiestos | YAML inválido, alertas o workflows mal escritos |
 | imagen | Vulnerabilidades graves que ya tienen parche |
 | prueba | Que las piezas no funcionen juntas en un clúster |

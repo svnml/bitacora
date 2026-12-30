@@ -12,6 +12,8 @@ import type { Accion as AccionI, Estado as EstadoI } from '../simuladores/ingres
 import * as I from '../simuladores/ingress'
 import type { Accion as AccionC, Estado as EstadoC } from '../simuladores/cicd'
 import * as C from '../simuladores/cicd'
+import type { Accion as AccionQ, Estado as EstadoQ } from '../simuladores/colas'
+import * as Q from '../simuladores/colas'
 import type { Fase } from '../simuladores/comun'
 
 /** Todo lo que la terminal puede ver o cambiar de la app. */
@@ -24,6 +26,7 @@ export type Contexto = {
   observabilidad: { e: EstadoO; enviar: (a: AccionO) => void }
   ingress: { e: EstadoI; enviar: (a: AccionI) => void }
   cicd: { e: EstadoC; enviar: (a: AccionC) => void }
+  colas: { e: EstadoQ; enviar: (a: AccionQ) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -42,13 +45,14 @@ const AYUDA = [
   'cd deployment       abre un lab; "cd .." vuelve al inicio',
   'ir preguntas        cambia de sección; "ir romper 3" abre la falla 3',
   'cat service.yaml    muestra un archivo',
-  'explica replicas    explica un campo del YAML',
+  'explica replicas    explica un campo o una función',
   'sig, ant            bloque siguiente o anterior',
   'kubectl get pods    maneja el simulador (escribe "kubectl")',
   'publicar            publica una versión; "publicar rota", una con fallas',
   'consulta up         consulta a Prometheus (en Observabilidad)',
   'fallar agent-0      provoca una falla; "volver agent-0" la arregla',
   'curl https://...    sigue una petición (en Ingress)',
+  'enviar defectuoso   manda un mensaje (en Colas); también: caer, devolver',
   'correr main         ejecuta el pipeline (en CI/CD); también: correr pr',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
@@ -73,6 +77,7 @@ const estadoPod: Record<Fase, [string, string]> = {
 const SIN_PODS: Record<string, string[]> = {
   observabilidad: ['Este simulador no usa pods. Prueba: consulta up, alertas, fallar agent-0'],
   ingress: ['Este simulador sigue peticiones. Prueba: curl https://bitacora.localhost, fallar pods'],
+  colas: ['Este simulador usa mensajes. Prueba: enviar pedido, enviar defectuoso, estado'],
   cicd: ['Este simulador ejecuta un pipeline. Prueba: correr main, fallar pruebas'],
 }
 
@@ -87,6 +92,24 @@ function curl(args: string[], c: Contexto): string[] {
   c.irA('simulador')
   const r = I.recorrer({ ...c.ingress.e, ...pedido })
   return [...(r.confiable ? [] : ['Advertencia: el certificado no es de confianza.']), `${r.codigo} ${r.respuesta}`]
+}
+
+const ENVIOS = { pedido: 'normal', repetido: 'repetido', defectuoso: 'defectuoso' } as const
+
+function cola(orden: string, texto: string, c: Contexto): string[] {
+  if (c.lab?.id !== 'colas') return ['Ese comando es del lab de Colas: cd colas/simulador']
+  const { e, enviar } = c.colas
+  if (orden === 'estado') return [
+    ...tabla([['cola', String(Q.en(e, 'cola').length)], ['en proceso', String(Q.en(e, 'proceso').length)], ['terminados', String(Q.en(e, 'hecho').length)], ['dlq', String(Q.en(e, 'dlq').length)]]),
+    `Pedidos cobrados de más: ${Q.deMas(e)}`,
+  ]
+  if (orden === 'enviar') {
+    const clase = ENVIOS[(normal(texto) || 'pedido') as keyof typeof ENVIOS]
+    if (!clase) return [`Puedes enviar: ${Object.keys(ENVIOS).join(', ')}`]
+    enviar({ tipo: 'enviar', clase })
+  } else enviar({ tipo: orden === 'caer' ? 'caer' : 'devolver' })
+  c.irA('simulador')
+  return [{ enviar: 'Enviado.', caer: 'Los consumidores cayeron.', devolver: 'La DLQ se devuelve a la cola.' }[orden]!]
 }
 
 function correr(texto: string, c: Contexto): string[] {
@@ -283,6 +306,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
     case 'sig': case 'siguiente': return mover(1, c)
     case 'ant': case 'anterior': return mover(-1, c)
     case 'kubectl': case 'k': return kubectl(args, c)
+    case 'enviar': case 'caer': case 'devolver': case 'estado': return cola(normal(orden), resto, c)
     case 'correr': return correr(resto, c)
     case 'curl': return curl(args, c)
     case 'consulta': return consultar(resto, c)
@@ -322,7 +346,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas
@@ -342,6 +366,7 @@ function opciones(previas: string[], c: Contexto): string[] {
   if (orden === 'crt') return ['on', 'off']
   if (orden === 'publicar') return ['rota']
   if (orden === 'consulta') return CONSULTAS
+  if (orden === 'enviar') return Object.keys(ENVIOS)
   if (orden === 'correr') return ['pr', 'main']
   if (c.lab?.id === 'cicd' && ['fallar', 'volver'].includes(orden)) return C.FALLAS.map((f) => f.id)
   if (orden === 'curl') return I.HOSTS.map((h) => `https://${h}`)

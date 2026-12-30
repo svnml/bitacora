@@ -17,8 +17,18 @@ updates:
       menores:
         update-types: [minor, patch]
 
+  - package-ecosystem: gomod
+    directory: /labs/colas/app
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      menores:
+        update-types: [minor, patch]
+
   - package-ecosystem: docker
-    directory: /web
+    directories: [/web, /labs/colas/app]
     schedule:
       interval: weekly
     cooldown:

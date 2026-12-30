@@ -1,5 +1,6 @@
 # La versión de la imagen se lee del manifiesto, para no escribirla en dos lugares.
 IMAGEN  := $(shell sed -n 's/.*image: \(bitacora-web:.*\)/\1/p' labs/deployment/manifests/deployment.yaml)
+IMAGEN_COLAS := $(shell sed -n 's/.*image: \(bitacora-colas:.*\)/\1/p' labs/colas/manifests/consumidor.yaml)
 KUBECTL := kubectl --context k3d-bitacora
 
 LAB ?= deployment
@@ -11,13 +12,15 @@ NS_observabilidad    := observabilidad
 CARGA_observabilidad := deployment/prometheus deployment/blackbox deployment/grafana
 NS_ingress    := ingress
 CARGA_ingress := deployment/traefik
+NS_colas    := colas
+CARGA_colas := deployment/cola deployment/valkey deployment/consumidor
 NS    := $(NS_$(LAB))
 CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress desplegar abrir estado pausa abajo \
-  nombre-imagen construir escanear guardar-imagen revisar revisar-workflows revisar-manifiestos \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+  nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
 ayuda: ## Muestra los comandos disponibles
@@ -55,8 +58,14 @@ requisitos-ingress:
 	@for d in cert-manager cert-manager-cainjector cert-manager-webhook; do \
 	  $(KUBECTL) -n cert-manager rollout status deployment/$$d --timeout=120s || exit 1; done
 
-desplegar: $(if $(filter ingress,$(LAB)),requisitos-ingress) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad o ingress."; exit 1; }
+construir-colas:
+	docker build -t $(IMAGEN_COLAS) labs/colas/app
+
+requisitos-colas: construir-colas
+	k3d image import $(IMAGEN_COLAS) -c bitacora
+
+desplegar: $(if $(filter ingress colas,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress o colas."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	else $(KUBECTL) apply -f labs/$(LAB)/manifests/namespace.yaml && $(KUBECTL) apply -f labs/$(LAB)/manifests/; fi
 	@for c in $(CARGA); do $(KUBECTL) -n $(NS) rollout status $$c --timeout=120s || exit 1; done
@@ -72,6 +81,12 @@ else ifeq ($(LAB),ingress)
 else
 	$(KUBECTL) -n bitacora port-forward service/web 8088:80
 endif
+
+cola: ## Maneja el lab de colas, por ejemplo ORDEN="enviar pedido 5"
+	@$(KUBECTL) -n colas exec deployment/consumidor -- /colas $(ORDEN)
+
+probar-colas: ## Prueba el consumidor de Go, sin clúster
+	cd labs/colas/app && go vet ./... && go test ./...
 
 estado: ## Muestra los objetos de un lab, por ejemplo LAB=daemonset
 	$(KUBECTL) -n $(NS) get deployments,replicasets,daemonsets,pods,endpointslices -o wide
@@ -89,6 +104,9 @@ nombre-imagen:
 
 construir:
 	docker build -f web/Dockerfile -t $(IMAGEN) .
+
+escanear-colas:
+	@$(MAKE) --no-print-directory escanear IMAGEN=$(IMAGEN_COLAS)
 
 escanear: ## Busca vulnerabilidades graves con parche disponible en la imagen
 	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v bitacora-trivy:/root/.cache $(TRIVY) image \

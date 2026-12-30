@@ -1,4 +1,5 @@
 import { parse } from 'yaml'
+import { ubicarGo } from './go'
 import { ubicar, type Rango } from './yaml'
 
 export type Anotacion = { archivo: string; ruta: string; titulo: string; texto: string; siFalta: string }
@@ -13,7 +14,7 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md}', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
   const fuente = fuentes[`../../${ruta}`]
@@ -48,9 +49,15 @@ export const labs: Lab[] = [
   armar('cicd', 'CI/CD',
     'Prueba cada cambio, revisa la imagen y la publica solo si todo pasa, con GitHub Actions.',
     ['workflows/ci.yml', 'dependabot.yml'], '.github'),
+  armar('colas', 'Colas y DLQ',
+    'Procesa pedidos con un consumidor en Go: reintenta, no cobra dos veces y aparta lo que no tiene arreglo.',
+    ['app/aplicacion/procesar.go', 'app/aplicacion/puertos.go', 'app/dominio/pedido.go', 'app/adaptadores/sqs.go', 'app/adaptadores/valkey.go',
+      'manifests/cola.yaml', 'manifests/consumidor.yaml', 'manifests/valkey.yaml', 'manifests/namespace.yaml'], 'labs/colas'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
+
+export const ubicarEn = (archivo: string, fuente: string, ruta: string) => (archivo.endsWith('.go') ? ubicarGo : ubicar)(fuente, ruta)
 
 const calculados = new Map<string, Bloque[]>()
 
@@ -62,7 +69,7 @@ export function bloquesDe(lab: Lab, archivo: string): Bloque[] {
   const { fuente } = lab.archivos.find((a) => a.nombre === archivo)!
   const bloques = lab.anotaciones
     .filter((a) => a.archivo === archivo)
-    .map((a) => ({ ...a, rango: ubicar(fuente, a.ruta)! }))
+    .map((a) => ({ ...a, rango: ubicarEn(archivo, fuente, a.ruta)! }))
     .sort((a, b) => a.rango.desde - b.rango.desde)
   calculados.set(clave, bloques)
   return bloques

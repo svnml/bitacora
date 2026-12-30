@@ -17,12 +17,12 @@ it('los trabajos y sus dependencias son los del workflow real', () => {
 })
 
 it('un pull request prueba todo, pero no publica', () => {
-  expect(estados(correr('pr'))).toEqual(['pasa', 'pasa', 'pasa', 'pasa', 'omitido'])
-  expect(estados(correr('main'))).toEqual(['pasa', 'pasa', 'pasa', 'pasa', 'pasa'])
+  expect(estados(correr('pr'))).toEqual(['pasa', 'pasa', 'pasa', 'pasa', 'pasa', 'omitido'])
+  expect(estados(correr('main'))).toEqual(['pasa', 'pasa', 'pasa', 'pasa', 'pasa', 'pasa'])
 })
 
 it('una falla omite lo que depende de ella y deja terminar lo demás', () => {
-  expect(estados(correr('main', 'pruebas'))).toEqual(['falla', 'pasa', 'omitido', 'omitido', 'omitido'])
+  expect(estados(correr('main', 'pruebas'))).toEqual(['falla', 'pasa', 'pasa', 'omitido', 'omitido', 'omitido'])
   for (const f of FALLAS) {
     const e = correr('main', f.id)
     expect(terminado(e)).toBe(true)
@@ -31,7 +31,7 @@ it('una falla omite lo que depende de ella y deja terminar lo demás', () => {
 })
 
 it('los trabajos sin dependencias corren a la vez', () => {
-  expect(estados(inicial())).toEqual(['corre', 'corre', 'espera', 'espera', 'espera'])
+  expect(estados(inicial())).toEqual(['corre', 'corre', 'corre', 'espera', 'espera', 'espera'])
   expect(Math.max(...trabajos(correr('main')).map((t) => t.hasta))).toBe(TOTAL)
 })
 

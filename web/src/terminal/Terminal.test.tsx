@@ -7,6 +7,7 @@ import * as D from '../simuladores/deployment'
 import * as O from '../simuladores/observabilidad'
 import * as I from '../simuladores/ingress'
 import * as C from '../simuladores/cicd'
+import * as Q from '../simuladores/colas'
 import { Terminal } from './Terminal'
 
 const abrir = vi.fn()
@@ -16,7 +17,7 @@ beforeEach(() => {
   // StrictMode repite las actualizaciones de estado, igual que en la app.
   render(<StrictMode><Terminal contexto={{
     lab, seccion: 'codigo', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6, abrir,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() },
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(),
   }} /></StrictMode>)
 })

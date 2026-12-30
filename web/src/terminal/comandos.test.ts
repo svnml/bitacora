@@ -5,6 +5,7 @@ import * as D from '../simuladores/deployment'
 import * as O from '../simuladores/observabilidad'
 import * as I from '../simuladores/ingress'
 import * as C from '../simuladores/cicd'
+import * as Q from '../simuladores/colas'
 import { completar, ejecutar, type Contexto } from './comandos'
 
 let c: Contexto
@@ -12,7 +13,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -68,7 +69,7 @@ it('completa con Tab', () => {
   expect(completar('exp', c)).toEqual({ linea: 'explica ', opciones: [] })
   expect(completar('cd da', c).linea).toBe('cd daemonset ')
   expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
-  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'correr', 'crt'])
+  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'correr', 'caer', 'crt'])
   expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
 })
 
@@ -119,4 +120,15 @@ it('en cicd ejecuta el pipeline y provoca fallas', () => {
   ejecutar('fallar yaml', c); expect(c.cicd.enviar).toHaveBeenLastCalledWith({ tipo: 'falla', id: 'yaml', activa: true })
   expect(ejecutar('correr tag', c)[0]).toContain('correr pr')
   expect(ejecutar('fallar nada', c)[0]).toContain('vulnerable')
+})
+
+it('en colas envía mensajes y muestra el estado', () => {
+  expect(ejecutar('enviar pedido', c)[0]).toContain('cd colas')
+  en('colas')
+  ejecutar('enviar', c); expect(c.colas.enviar).toHaveBeenLastCalledWith({ tipo: 'enviar', clase: 'normal' })
+  ejecutar('enviar defectuoso', c); expect(c.colas.enviar).toHaveBeenLastCalledWith({ tipo: 'enviar', clase: 'defectuoso' })
+  ejecutar('caer', c); expect(c.colas.enviar).toHaveBeenLastCalledWith({ tipo: 'caer' })
+  ejecutar('devolver', c); expect(c.colas.enviar).toHaveBeenLastCalledWith({ tipo: 'devolver' })
+  expect(ejecutar('enviar nada', c)[0]).toContain('repetido')
+  expect(ejecutar('estado', c)).toHaveLength(5)
 })
