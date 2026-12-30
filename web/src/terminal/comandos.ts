@@ -1,0 +1,231 @@
+import { bloquesDe, labs, type Lab } from '../labs'
+import type { Seleccion } from '../Codigo'
+import type { Accion as AccionDS, Estado as EstadoDS } from '../simuladores/daemonset'
+import * as DS from '../simuladores/daemonset'
+import type { Accion as AccionD, Estado as EstadoD } from '../simuladores/deployment'
+import * as D from '../simuladores/deployment'
+import type { Fase } from '../simuladores/comun'
+
+/** Todo lo que la terminal puede ver o cambiar de la app. */
+export type Contexto = {
+  lab: Lab | null
+  seleccion: Seleccion | null
+  deployment: { e: EstadoD; enviar: (a: AccionD) => void }
+  daemonset: { e: EstadoDS; enviar: (a: AccionDS) => void }
+  efecto: boolean
+  abrir: (id: string | null) => void
+  secciones: () => string[]
+  irA: (titulo: string) => void
+  elegir: (s: Seleccion) => void
+  ponerEfecto: (si: boolean) => void
+  limpiar: () => void
+}
+
+const AYUDA = [
+  'ls                  lista los labs, o las partes del lab abierto',
+  'cd deployment       abre un lab; "cd .." vuelve al inicio',
+  'ir preguntas        salta a una parte de la página',
+  'cat service.yaml    muestra un archivo',
+  'explica replicas    explica un campo del YAML',
+  'sig, ant            bloque siguiente o anterior',
+  'kubectl get pods    maneja el simulador (escribe "kubectl")',
+  'publicar            publica una versión; "publicar rota", una con fallas',
+  'crt off             apaga el efecto de pantalla; "crt on" lo enciende',
+  'limpiar             borra la terminal',
+  'Tab completa. Flecha arriba repite comandos anteriores.',
+]
+
+export const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const campo = (ruta: string) => ruta.split('.').filter((p) => !/^\d+$/.test(p)).at(-1)!
+const SIN_LAB = ['Primero abre un lab, por ejemplo: cd deployment']
+
+function tabla(filas: string[][]): string[] {
+  const anchos = filas[0]!.map((_, i) => Math.max(...filas.map((f) => f[i]!.length)))
+  return filas.map((f) => f.map((c, i) => c.padEnd(anchos[i]!)).join('   ').trimEnd())
+}
+
+const estadoPod: Record<Fase, [string, string]> = {
+  lista: ['1/1', 'Running'], iniciando: ['0/1', 'Running'], fallando: ['0/1', 'Running'], terminando: ['1/1', 'Terminating'],
+}
+
+function kubectl(args: string[], c: Contexto): string[] {
+  const [verbo, ...resto] = args
+  if (!verbo) return [
+    'Comandos del simulador:',
+    'kubectl get pods | nodes | deployment | daemonset',
+    'kubectl delete pod NOMBRE',
+    'kubectl scale deployment web --replicas=5',
+    'kubectl rollout undo deployment/web',
+  ]
+  if (!c.lab) return SIN_LAB
+  const esDS = c.lab.id === 'daemonset'
+  const d = c.deployment, ds = c.daemonset
+  const pods = esDS
+    ? ds.e.nodos.flatMap((n) => (n.pod ? [{ nombre: `ne-${n.pod.id}`, id: n.pod.id, fase: n.pod.fase, version: n.pod.version, nodo: n.nombre }] : []))
+    : d.e.pods.map((p) => ({ nombre: `web-${p.id}`, id: p.id, fase: p.fase, version: p.version, nodo: '' }))
+
+  if (verbo === 'get') {
+    const que = resto[0] ?? ''
+    if (/^(po|pods?)$/.test(que)) return pods.length ? tabla([
+      ['NAME', 'READY', 'STATUS', 'VERSION', ...(esDS ? ['NODE'] : [])],
+      ...pods.map((p) => [p.nombre, ...estadoPod[p.fase], `v${p.version}`, ...(esDS ? [p.nodo] : [])]),
+    ]) : ['No resources found.']
+    if (/^(no|nodes?)$/.test(que)) return esDS
+      ? tabla([['NAME', 'STATUS', 'TAINTS'], ...ds.e.nodos.map((n) => [n.nombre, 'Ready', n.control ? 'NoSchedule' : '<none>'])])
+      : ['Este simulador no muestra nodos. Prueba en el lab de DaemonSet.']
+    if (/^(deploy|deployments?)$/.test(que)) return esDS ? ['No resources found.']
+      : tabla([['NAME', 'READY', 'UP-TO-DATE'], ['web', `${D.listos(d.e).length}/${d.e.replicas}`, String(D.activos(d.e).filter((p) => p.version === d.e.version).length)]])
+    if (/^(ds|daemonsets?)$/.test(que)) return esDS
+      ? tabla([['NAME', 'DESIRED', 'READY'], ['node-exporter', String(DS.deseados(ds.e)), String(DS.listos(ds.e))]])
+      : ['No resources found.']
+    return ['Puedes pedir: pods, nodes, deployment o daemonset.']
+  }
+
+  if (verbo === 'delete') {
+    const nombre = (resto[0] === 'pod' ? resto[1] : resto[0]?.replace(/^pod\//, '')) ?? ''
+    const pod = pods.find((p) => p.nombre === nombre)
+    if (!pod) return [nombre ? `No hay un pod "${nombre}". Mira los nombres con: kubectl get pods` : 'Falta el nombre: kubectl delete pod NOMBRE']
+    const accion = { tipo: 'borrar', id: pod.id } as const
+    esDS ? ds.enviar(accion) : d.enviar(accion)
+    c.irA('Pruébalo')
+    return [`pod "${nombre}" deleted`]
+  }
+
+  if (verbo === 'scale') {
+    if (esDS) return ['Un DaemonSet no se escala: tiene un pod por nodo. Agrega un nodo con el botón +.']
+    const n = Number(/--replicas[= ](\d+)/.exec(args.join(' '))?.[1])
+    if (!n || n > D.MAX_REPLICAS) return [`Indica entre 1 y ${D.MAX_REPLICAS}: kubectl scale deployment web --replicas=5`]
+    d.enviar({ tipo: 'escalar', replicas: n })
+    c.irA('Pruébalo')
+    return ['deployment.apps/web scaled']
+  }
+
+  if (verbo === 'rollout' && resto[0] === 'undo') {
+    if (esDS) return ['El simulador de DaemonSet no guarda versiones. Usa: publicar']
+    if (d.e.anterior === null) return ['No hay una versión anterior. Primero usa: publicar']
+    d.enviar({ tipo: 'volver' })
+    c.irA('Pruébalo')
+    return ['deployment.apps/web rolled back']
+  }
+  return ['El simulador no conoce ese comando. Escribe "kubectl" para ver los que sí.']
+}
+
+function explicar(texto: string, c: Contexto): string[] {
+  if (!c.lab || !c.seleccion) return SIN_LAB
+  if (!texto) return ['Indica un campo, por ejemplo: explica replicas']
+  const buscado = normal(texto)
+  // Primero el archivo abierto; dentro de cada uno, la coincidencia exacta.
+  const archivos = [c.seleccion.archivo, ...c.lab.archivos.map((a) => a.nombre).filter((a) => a !== c.seleccion!.archivo)]
+  for (const calza of [(r: string) => normal(campo(r)) === buscado, (r: string) => normal(r).includes(buscado)]) {
+    for (const archivo of archivos) {
+      const bloques = bloquesDe(c.lab, archivo)
+      const bloque = bloques.findIndex((b) => calza(b.ruta))
+      if (bloque !== -1) {
+        c.elegir({ archivo, bloque })
+        return [`${archivo}, línea ${bloques[bloque]!.rango.desde}: ${bloques[bloque]!.titulo}`]
+      }
+    }
+  }
+  return [`"${texto}" no tiene explicación en este lab. Usa Tab para ver los campos.`]
+}
+
+function mover(paso: number, c: Contexto): string[] {
+  if (!c.lab || !c.seleccion) return SIN_LAB
+  const { archivo } = c.seleccion
+  const bloques = bloquesDe(c.lab, archivo)
+  const bloque = c.seleccion.bloque + paso
+  if (!bloques[bloque]) return [paso > 0 ? 'Ya estás en el último bloque.' : 'Ya estás en el primer bloque.']
+  c.elegir({ archivo, bloque })
+  return [`${bloque + 1} de ${bloques.length}: ${bloques[bloque]!.titulo}`]
+}
+
+function abrir(destino: string, c: Contexto): string[] {
+  const id = normal(destino).replace(/^\/|\/$/g, '')
+  if (['', '..', '~', 'inicio'].includes(id)) { c.abrir(null); return [] }
+  const lab = labs.find((l, i) => l.id === id || String(i + 1) === id) ?? labs.find((l) => l.id.startsWith(id))
+  if (!lab) return [`No existe el lab "${destino}". Hay: ${labs.map((l) => l.id).join(', ')}`]
+  c.abrir(lab.id)
+  return []
+}
+
+export function ejecutar(linea: string, c: Contexto): string[] {
+  const [orden = '', ...args] = linea.trim().split(/\s+/)
+  const resto = args.join(' ')
+  switch (normal(orden)) {
+    case '': return []
+    case 'ayuda': case 'help': case '?': return AYUDA
+    case 'ls':
+      return c.lab ? [...c.lab.archivos.map((a) => a.nombre), ...c.secciones()] : labs.map((l, i) => `${i + 1}  ${l.id}`)
+    case 'cd': case 'abrir': return abrir(resto, c)
+    case 'inicio': return abrir('', c)
+    case 'ir': {
+      const titulos = c.secciones()
+      const t = resto && titulos.find((s) => normal(s).includes(normal(resto)))
+      if (t) { c.irA(t); return [] }
+      return titulos.length ? ['Puedes ir a:', ...titulos] : SIN_LAB
+    }
+    case 'cat': {
+      if (!c.lab) return SIN_LAB
+      const archivo = c.lab.archivos.find((a) => a.nombre === resto || a.nombre === `${resto}.yaml`)
+      if (!archivo) return [`Archivos de este lab: ${c.lab.archivos.map((a) => a.nombre).join(', ')}`]
+      c.elegir({ archivo: archivo.nombre, bloque: 0 })
+      return []
+    }
+    case 'explica': case 'explain': return explicar(resto, c)
+    case 'sig': case 'siguiente': return mover(1, c)
+    case 'ant': case 'anterior': return mover(-1, c)
+    case 'kubectl': case 'k': return kubectl(args, c)
+    case 'publicar': {
+      if (!c.lab) return SIN_LAB
+      const accion = { tipo: 'publicar', rota: normal(resto) === 'rota' } as const
+      c.lab.id === 'daemonset' ? c.daemonset.enviar(accion) : c.deployment.enviar(accion)
+      c.irA('Pruébalo')
+      return [accion.rota ? 'Publicaste una versión rota.' : 'Publicaste una versión nueva.']
+    }
+    case 'crt': {
+      if (resto !== 'on' && resto !== 'off') return [`El efecto está ${c.efecto ? 'encendido' : 'apagado'}. Usa: crt on, crt off`]
+      c.ponerEfecto(resto === 'on')
+      return []
+    }
+    case 'limpiar': case 'clear': c.limpiar(); return []
+    default: return [`No existe el comando "${orden}". Escribe "ayuda" para ver la lista.`]
+  }
+}
+
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'crt', 'limpiar', 'inicio']
+
+function opciones(previas: string[], c: Contexto): string[] {
+  const [orden, ...args] = previas
+  if (!orden) return COMANDOS
+  const kube = orden === 'kubectl' || orden === 'k'
+  if (kube && args.length === 0) return ['get', 'delete', 'scale', 'rollout']
+  if (kube && args[0] === 'get') return ['pods', 'nodes', 'deployment', 'daemonset']
+  if (kube && args[0] === 'delete') return args[1] !== 'pod' ? ['pod'] : c.lab?.id === 'daemonset'
+    ? c.daemonset.e.nodos.flatMap((n) => (n.pod ? [`ne-${n.pod.id}`] : [])) : c.deployment.e.pods.map((p) => `web-${p.id}`)
+  if (kube && args[0] === 'scale') return [['deployment'], ['web'], ['--replicas=']][args.length - 1] ?? []
+  if (kube && args[0] === 'rollout') return [['undo'], ['deployment/web']][args.length - 1] ?? []
+  if (args.length) return []
+  if (orden === 'cd' || orden === 'abrir') return [...labs.map((l) => l.id), '..']
+  if (orden === 'cat') return c.lab?.archivos.map((a) => a.nombre) ?? []
+  if (orden === 'explica') return [...new Set(c.lab?.anotaciones.map((a) => campo(a.ruta)))].sort()
+  if (orden === 'ir') return ['pruebalo', 'codigo', 'ejecutarlo', 'romperlo', 'preguntas', 'ejercicio']
+  if (orden === 'crt') return ['on', 'off']
+  if (orden === 'publicar') return ['rota']
+  return []
+}
+
+/** Completa la última palabra. Si hay varias opciones, avanza hasta donde coinciden y las devuelve. */
+export function completar(linea: string, c: Contexto): { linea: string; opciones: string[] } {
+  const partes = linea.trimStart().split(/\s+/)
+  const ultima = partes.pop() ?? ''
+  const posibles = opciones(partes, c).filter((o) => o.toLowerCase().startsWith(ultima.toLowerCase()))
+  if (!posibles.length) return { linea, opciones: [] }
+  let comun = posibles[0]!
+  for (const p of posibles) while (!p.startsWith(comun)) comun = comun.slice(0, -1)
+  const unica = posibles.length === 1
+  const palabra = comun.length >= ultima.length ? comun : ultima
+  return {
+    linea: [...partes, palabra].join(' ') + (unica && !palabra.endsWith('=') ? ' ' : ''),
+    opciones: unica ? [] : posibles,
+  }
+}

@@ -1,0 +1,67 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { bloquesDe, labs } from '../labs'
+import * as DS from '../simuladores/daemonset'
+import * as D from '../simuladores/deployment'
+import { completar, ejecutar, type Contexto } from './comandos'
+
+let c: Contexto
+const en = (id: string | null) => {
+  const lab = labs.find((l) => l.id === id) ?? null
+  c = {
+    lab, seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true,
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() },
+    abrir: vi.fn(), secciones: () => (lab ? ['Cómo ejecutarlo', 'Preguntas de entrevista'] : []),
+    irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), limpiar: vi.fn(),
+  }
+}
+beforeEach(() => en('deployment'))
+
+it('navega entre labs y secciones', () => {
+  ejecutar('cd daemonset', c); expect(c.abrir).toHaveBeenLastCalledWith('daemonset')
+  ejecutar('cd 1', c); expect(c.abrir).toHaveBeenLastCalledWith('deployment')
+  ejecutar('cd ..', c); expect(c.abrir).toHaveBeenLastCalledWith(null)
+  expect(ejecutar('cd nada', c)[0]).toContain('No existe')
+  ejecutar('ir como ejecutarlo', c); expect(c.irA).toHaveBeenLastCalledWith('Cómo ejecutarlo')
+})
+
+it('explica campos sin importar mayúsculas y también los de otro archivo', () => {
+  ejecutar('explica livenessprobe', c)
+  const bloque = bloquesDe(c.lab!, 'deployment.yaml').findIndex((b) => b.ruta.endsWith('livenessProbe'))
+  expect(c.elegir).toHaveBeenLastCalledWith({ archivo: 'deployment.yaml', bloque })
+  expect(ejecutar('explica type', c)[0]).toContain('service.yaml')
+  expect(ejecutar('explica nada', c)[0]).toContain('no tiene explicación')
+})
+
+it('todos los campos que ofrece Tab se pueden explicar', () => {
+  for (const { id } of labs) {
+    en(id)
+    for (const campo of completar('explica ', c).opciones) expect(ejecutar(`explica ${campo}`, c)[0]).toMatch(/línea \d+/)
+  }
+})
+
+it('kubectl maneja el simulador del lab abierto', () => {
+  const pod = `web-${c.deployment.e.pods[0]!.id}`
+  expect(ejecutar('kubectl get pods', c)).toHaveLength(4)
+  ejecutar(`kubectl delete pod ${pod}`, c)
+  expect(c.deployment.enviar).toHaveBeenLastCalledWith({ tipo: 'borrar', id: pod.slice(4) })
+  ejecutar('kubectl scale deployment web --replicas=5', c)
+  expect(c.deployment.enviar).toHaveBeenLastCalledWith({ tipo: 'escalar', replicas: 5 })
+  expect(ejecutar('kubectl scale deployment web --replicas=99', c)[0]).toContain('entre 1 y')
+  en('daemonset')
+  expect(ejecutar('kubectl scale daemonset x --replicas=2', c)[0]).toContain('no se escala')
+  expect(ejecutar('k get nodes', c)).toHaveLength(4)
+})
+
+it('avisa cuando falta abrir un lab o el comando no existe', () => {
+  en(null)
+  for (const o of ['cat service.yaml', 'explica replicas', 'sig', 'publicar', 'kubectl get pods', 'ir preguntas']) expect(ejecutar(o, c)[0]).toContain('cd deployment')
+  expect(ejecutar('sudo rm', c)[0]).toContain('No existe el comando')
+})
+
+it('completa con Tab', () => {
+  expect(completar('exp', c)).toEqual({ linea: 'explica ', opciones: [] })
+  expect(completar('cd da', c).linea).toBe('cd daemonset ')
+  expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
+  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'crt'])
+  expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
+})

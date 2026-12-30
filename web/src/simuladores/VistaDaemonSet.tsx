@@ -1,16 +1,13 @@
-import { useCallback, useReducer } from 'react'
-import { BotonPod, Leyenda, Registro, useReloj } from './comun'
-import { admite, deseados, estable, inicial, listos, MAX_NODOS, reducir } from './daemonset'
+import { BotonPod, Leyenda, Registro } from './comun'
+import { admite, deseados, listos, MAX_NODOS, type Accion, type Estado } from './daemonset'
 
-export function VistaDaemonSet() {
-  const [e, enviar] = useReducer(reducir, null, inicial)
-  useReloj(estable(e), useCallback(() => enviar({ tipo: 'paso' }), []))
+export function VistaDaemonSet({ e, enviar }: { e: Estado; enviar: (a: Accion) => void }) {
 
   return (
     <section className="simulador" aria-labelledby="t-simulador">
       <div className="ancho">
         <h2 id="t-simulador">Pruébalo: agrega un nodo o quita la toleration</h2>
-        <p className="sim-intro">Aquí no hay réplicas que ajustar: cada nodo recibe un pod. Haz clic en una bandera para borrarla.</p>
+        <p className="sim-intro">Aquí no hay réplicas que ajustar: cada nodo recibe un pod. Haz clic en uno para borrarlo, o usa <code>kubectl</code> en la terminal.</p>
 
         <div className="sim-controles">
           <div className="contador" role="group" aria-label="Nodos">

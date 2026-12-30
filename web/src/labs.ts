@@ -1,4 +1,5 @@
 import { parse } from 'yaml'
+import { ubicar, type Rango } from './yaml'
 
 export type Anotacion = { archivo: string; ruta: string; titulo: string; texto: string; siFalta: string }
 
@@ -39,6 +40,17 @@ export const labs: Lab[] = [
     'Pone un pod en cada nodo del clúster, también en los que se agreguen después.',
     ['daemonset.yaml', 'service.yaml', 'namespace.yaml']),
 ]
+
+export type Bloque = Anotacion & { rango: Rango }
+
+/** Los bloques explicados de un archivo, en el orden en que aparecen. */
+export function bloquesDe(lab: Lab, archivo: string): Bloque[] {
+  const { fuente } = lab.archivos.find((a) => a.nombre === archivo)!
+  return lab.anotaciones
+    .filter((a) => a.archivo === archivo)
+    .map((a) => ({ ...a, rango: ubicar(fuente, a.ruta)! }))
+    .sort((a, b) => a.rango.desde - b.rango.desde)
+}
 
 export const pendientes = [
   { titulo: 'Observabilidad', resumen: 'Prometheus, Grafana y una alerta.' },

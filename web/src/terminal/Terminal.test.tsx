@@ -1,0 +1,43 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { labs } from '../labs'
+import * as DS from '../simuladores/daemonset'
+import * as D from '../simuladores/deployment'
+import { Terminal } from './Terminal'
+
+const abrir = vi.fn()
+beforeEach(() => {
+  Element.prototype.scrollTo = vi.fn() as typeof Element.prototype.scrollTo
+  const lab = labs[0]!
+  // StrictMode repite las actualizaciones de estado, igual que en la app.
+  render(<StrictMode><Terminal contexto={{
+    lab, seleccion: { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, abrir,
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() },
+    secciones: () => [], irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(),
+  }} /></StrictMode>)
+})
+afterEach(cleanup)
+
+const campo = () => screen.getByLabelText<HTMLInputElement>('Comando')
+const escribir = (t: string) => {
+  fireEvent.change(campo(), { target: { value: t } })
+  fireEvent.submit(campo().form!)
+}
+const registro = () => screen.getByRole('log').textContent
+
+it('muestra la respuesta de cada comando', () => {
+  escribir('kubectl get pods')
+  expect(registro()).toContain('Running')
+  escribir('ayuda')
+  expect(registro()).toContain('lista los labs')
+})
+
+it('limpiar deja la terminal vacía y la flecha recupera el comando anterior', () => {
+  escribir('ayuda')
+  escribir('limpiar')
+  expect(registro()).toBe('')
+  fireEvent.keyDown(campo(), { key: 'ArrowUp' })
+  fireEvent.keyDown(campo(), { key: 'ArrowUp' })
+  expect(campo().value).toBe('ayuda')
+})

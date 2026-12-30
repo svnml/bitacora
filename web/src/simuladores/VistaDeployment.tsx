@@ -1,10 +1,7 @@
-import { useCallback, useReducer } from 'react'
-import { BotonPod, Leyenda, Registro, useReloj } from './comun'
-import { activos, estable, inicial, listos, MAX_REPLICAS, reducir } from './deployment'
+import { BotonPod, Leyenda, Registro } from './comun'
+import { activos, listos, MAX_REPLICAS, type Accion, type Estado } from './deployment'
 
-export function VistaDeployment() {
-  const [e, enviar] = useReducer(reducir, null, inicial)
-  useReloj(estable(e), useCallback(() => enviar({ tipo: 'paso' }), []))
+export function VistaDeployment({ e, enviar }: { e: Estado; enviar: (a: Accion) => void }) {
 
   const conPods = new Set(e.pods.map((p) => p.version))
   const versiones = Array.from({ length: e.ultima }, (_, i) => i + 1)
@@ -15,7 +12,7 @@ export function VistaDeployment() {
     <section className="simulador" aria-labelledby="t-simulador">
       <div className="ancho">
         <h2 id="t-simulador">Pruébalo: borra un pod o publica una versión rota</h2>
-        <p className="sim-intro">Cada bandera es un pod. Haz clic en una para borrarla.</p>
+        <p className="sim-intro">Cada bloque es un pod. Haz clic en uno para borrarlo, o usa <code>kubectl</code> en la terminal.</p>
 
         <div className="sim-controles">
           <div className="contador" role="group" aria-label="Réplicas">

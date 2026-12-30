@@ -3,30 +3,64 @@ import { useEffect } from 'react'
 export type Fase = 'iniciando' | 'lista' | 'fallando' | 'terminando'
 export type Evento = { n: number; texto: string }
 
-/* Banderas del Código Internacional de Señales. Su significado marítimo calza con cada estado. */
-const AZUL = '#0a4da2', ROJO = '#c8202f', AMARILLO = '#f7c600', BLANCO = '#fff'
-
-const senales: Record<Fase, { estado: string; letra: string; significado: string }> = {
-  lista: { estado: 'Listo', letra: 'C', significado: 'Afirmativo' },
-  iniciando: { estado: 'Iniciando', letra: 'D', significado: 'Maniobro con dificultad' },
-  fallando: { estado: 'No está listo', letra: 'V', significado: 'Necesito ayuda' },
-  terminando: { estado: 'Terminando', letra: 'P', significado: 'Estoy por zarpar' },
+export const estados: Record<Fase, string> = {
+  lista: 'Listo', iniciando: 'Iniciando', fallando: 'No está listo', terminando: 'Terminando',
 }
 
-const dibujos: Record<Fase, React.ReactNode> = {
-  lista: <><path fill={AZUL} d="M0 0h40v30H0z" /><path fill={BLANCO} d="M0 6h40v18H0z" /><path fill={ROJO} d="M0 12h40v6H0z" /></>,
-  iniciando: <><path fill={AMARILLO} d="M0 0h40v30H0z" /><path fill={AZUL} d="M0 7.5h40v15H0z" /></>,
-  fallando: <><path fill={BLANCO} d="M0 0h40v30H0z" /><path stroke={ROJO} strokeWidth="6" d="M0 0l40 30M40 0L0 30" /></>,
-  terminando: <><path fill={AZUL} d="M0 0h40v30H0z" /><path fill={BLANCO} d="M13 10h14v10H13z" /></>,
+/* En un solo color, cada estado se distingue por su forma. */
+const mapas: Record<Fase, string[]> = {
+  lista: [
+    '############',
+    '##########.#',
+    '#########..#',
+    '#.######..##',
+    '#..####..###',
+    '##..##..####',
+    '###....#####',
+    '####..######',
+    '############',
+  ],
+  iniciando: [
+    '#.#.#.#.#.#.',
+    '.#.#.#.#.#.#',
+    '#.#.#.#.#.#.',
+    '.#.#.#.#.#.#',
+    '#.#.#.#.#.#.',
+    '.#.#.#.#.#.#',
+    '#.#.#.#.#.#.',
+    '.#.#.#.#.#.#',
+    '#.#.#.#.#.#.',
+  ],
+  fallando: [
+    '############',
+    '#..........#',
+    '#.##....##.#',
+    '#...#..#...#',
+    '#....##....#',
+    '#...#..#...#',
+    '#.##....##.#',
+    '#..........#',
+    '############',
+  ],
+  terminando: [
+    '#..#..#..#..',
+    '............',
+    '...........#',
+    '#...........',
+    '............',
+    '...........#',
+    '#...........',
+    '............',
+    '..#..#..#..#',
+  ],
 }
 
-function Bandera({ fase }: { fase: Fase }) {
-  return (
-    <svg className="bandera" viewBox="0 0 40 30" aria-hidden="true">
-      {dibujos[fase]}
-      <path className="bandera-borde" d="M0 0h40v30H0z" />
-    </svg>
-  )
+const trazos = Object.fromEntries(Object.entries(mapas).map(([fase, filas]) => [
+  fase, filas.flatMap((f, y) => [...f].map((c, x) => (c === '#' ? `M${x} ${y}h1v1h-1z` : ''))).join(''),
+])) as Record<Fase, string>
+
+function Sprite({ fase }: { fase: Fase }) {
+  return <svg className="sprite" viewBox="0 0 12 9" shapeRendering="crispEdges" aria-hidden="true"><path d={trazos[fase]} /></svg>
 }
 
 /** Avanza la simulación mientras quede trabajo pendiente. */
@@ -39,13 +73,12 @@ export function useReloj(quieto: boolean, paso: () => void) {
 }
 
 export function BotonPod({ nombre, fase, borrar }: { nombre: string; fase: Fase; borrar: () => void }) {
-  const { estado } = senales[fase]
   return (
     <button className="pod" data-fase={fase} disabled={fase === 'terminando'} onClick={borrar}
-      aria-label={`Borrar el pod ${nombre}, estado: ${estado}`}>
-      <Bandera fase={fase} />
+      aria-label={`Borrar el pod ${nombre}, estado: ${estados[fase]}`}>
+      <Sprite fase={fase} />
       <span className="pod-id">{nombre}</span>
-      <span>{estado}</span>
+      <span>{estados[fase]}</span>
     </button>
   )
 }
@@ -63,11 +96,9 @@ export function Leyenda() {
   return (
     <>
       <ul className="leyenda">
-        {(Object.keys(senales) as Fase[]).map((f) => (
-          <li key={f}><Bandera fase={f} /><span><strong>{senales[f].estado}</strong><br />Bandera {senales[f].letra}: «{senales[f].significado}»</span></li>
-        ))}
+        {(Object.keys(estados) as Fase[]).map((f) => <li key={f}><Sprite fase={f} />{estados[f]}</li>)}
       </ul>
-      <p className="nota">Es una simulación simplificada en tu navegador; no toca el clúster. Las banderas son las del código marítimo: Kubernetes significa «timonel» en griego.</p>
+      <p className="nota">Es una simulación simplificada en tu navegador; no toca el clúster.</p>
     </>
   )
 }

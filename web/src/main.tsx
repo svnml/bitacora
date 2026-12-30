@@ -1,70 +1,111 @@
-import '@fontsource-variable/atkinson-hyperlegible-next'
-import '@fontsource/atkinson-hyperlegible-mono/400.css'
-import '@fontsource/atkinson-hyperlegible-mono/700.css'
+import '@fontsource/vt323'
 import { marked } from 'marked'
-import { StrictMode, useEffect, useMemo } from 'react'
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Route, Routes, useParams } from 'react-router'
-import { Codigo } from './Codigo'
-import { labs, pendientes } from './labs'
+import { BrowserRouter, Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { Codigo, type Seleccion } from './Codigo'
+import { labs, pendientes, type Lab } from './labs'
+import { useReloj } from './simuladores/comun'
+import * as DS from './simuladores/daemonset'
+import * as D from './simuladores/deployment'
 import { VistaDaemonSet } from './simuladores/VistaDaemonSet'
 import { VistaDeployment } from './simuladores/VistaDeployment'
+import { normal } from './terminal/comandos'
+import { Terminal } from './terminal/Terminal'
 import './estilos.css'
 
-const simuladores: Record<string, React.ComponentType> = { deployment: VistaDeployment, daemonset: VistaDaemonSet }
-
 function Inicio() {
-  useEffect(() => { document.title = 'Bitácora' }, [])
   return (
-    <main className="ancho inicio">
-      <h1>Kubernetes y DevOps, explicados sobre código que funciona</h1>
-      <p className="bajada">Cada lab muestra archivos reales que puedes levantar en tu máquina, romper y volver a arreglar.</p>
+    <div className="inicio">
+      <h1>Bitácora</h1>
+      <p className="bajada">Kubernetes y DevOps sobre archivos reales que puedes levantar en tu máquina, romper y volver a arreglar.</p>
       <ul className="indice">
         {labs.map((l) => (
-          <li key={l.id}><Link to={`/labs/${l.id}`}>{l.titulo}</Link><p>{l.resumen}</p></li>
+          <li key={l.id}><Link to={`/labs/${l.id}`}><strong>{l.titulo}</strong><span>{l.resumen}</span></Link></li>
         ))}
         {pendientes.map((l) => (
-          <li key={l.titulo} className="pendiente"><span>{l.titulo}</span><p>{l.resumen} Aún no está escrito.</p></li>
+          <li key={l.titulo} className="pendiente"><strong>{l.titulo}</strong><span>{l.resumen} Aún no está escrito.</span></li>
         ))}
       </ul>
-    </main>
+    </div>
   )
 }
 
-function PaginaLab() {
-  const { id } = useParams()
-  const lab = labs.find((l) => l.id === id)
+function Guia({ lab }: { lab: Lab }) {
   // La guía es un archivo del propio repo, no contenido de usuarios. El título ya lo pone la página.
-  const guia = useMemo(() => lab && (marked.parse(lab.guia.replace(/^# .*\n/, '')) as string), [lab])
+  const html = useMemo(() => marked.parse(lab.guia.replace(/^# .*\n/, '')) as string, [lab])
+  return <article className="guia" dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+const primera = (lab: Lab): Seleccion => ({ archivo: lab.archivos[0]!.nombre, bloque: 0 })
+
+function App() {
+  const { pathname } = useLocation()
+  const navegar = useNavigate()
+  const lab = labs.find((l) => pathname === `/labs/${l.id}`) ?? null
+  const pagina = useRef<HTMLElement>(null)
+
+  const [efecto, setEfecto] = useState(() => localStorage.getItem('crt') !== 'off')
+  const [selecciones, setSelecciones] = useState<Record<string, Seleccion>>({})
+  const seleccion = lab && (selecciones[lab.id] ?? primera(lab))
+
+  const [d, enviarD] = useReducer(D.reducir, null, D.inicial)
+  const [ds, enviarDS] = useReducer(DS.reducir, null, DS.inicial)
+  useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
+  useReloj(DS.estable(ds), useCallback(() => enviarDS({ tipo: 'paso' }), []))
+
+  useEffect(() => { localStorage.setItem('crt', efecto ? 'on' : 'off') }, [efecto])
   useEffect(() => { document.title = lab ? `${lab.titulo} | Bitácora` : 'Bitácora' }, [lab])
-  if (!lab || guia === undefined) return <NoExiste />
-  const Simulador = simuladores[lab.id]
+  useLayoutEffect(() => { pagina.current?.scrollTo(0, 0) }, [pathname])
+
+  const elegir = (s: Seleccion) => { if (lab) setSelecciones((x) => ({ ...x, [lab.id]: s })) }
+  const titulos = () => [...(pagina.current?.querySelectorAll('h2') ?? [])]
+
   return (
-    <main>
-      <header className="ancho portada">
-        <h1>{lab.titulo}</h1>
-        <p className="bajada">{lab.resumen}</p>
-      </header>
-      {Simulador && <Simulador />}
-      <Codigo key={lab.id} lab={lab} />
-      <article className="ancho guia" dangerouslySetInnerHTML={{ __html: guia }} />
-    </main>
+    <div className="monitor" data-efecto={efecto}>
+      {/* Recorte con los bordes abombados del tubo. */}
+      <svg className="recorte" aria-hidden="true"><clipPath id="tubo" clipPathUnits="objectBoundingBox">
+        <path d="M.03 .012Q.5 -.004 .97 .012Q.989 .013 .991 .035Q1.003 .5 .991 .965Q.989 .987 .97 .988Q.5 1.004 .03 .988Q.011 .987 .009 .965Q-.003 .5 .009 .035Q.011 .013 .03 .012Z" />
+      </clipPath></svg>
+      <div className="tubo">
+        <nav className="barra" aria-label="Labs">
+          <NavLink to="/" end>Inicio</NavLink>
+          {labs.map((l) => <NavLink key={l.id} to={`/labs/${l.id}`}>{l.titulo}</NavLink>)}
+          <button aria-pressed={efecto} onClick={() => setEfecto(!efecto)}>Efecto CRT: {efecto ? 'sí' : 'no'}</button>
+        </nav>
+
+        <main className="pagina" ref={pagina} tabIndex={-1}>
+          {lab && seleccion ? (
+            <>
+              <header className="portada"><h1>{lab.titulo}</h1><p className="bajada">{lab.resumen}</p></header>
+              {lab.id === 'deployment' && <VistaDeployment e={d} enviar={enviarD} />}
+              {lab.id === 'daemonset' && <VistaDaemonSet e={ds} enviar={enviarDS} />}
+              <Codigo lab={lab} seleccion={seleccion} elegir={elegir} />
+              <Guia lab={lab} />
+            </>
+          ) : pathname === '/' ? <Inicio /> : (
+            <div className="inicio"><h1>Esta página no existe</h1><p><Link to="/">Ver todos los labs</Link></p></div>
+          )}
+        </main>
+
+        <Terminal contexto={{
+          lab, seleccion, efecto,
+          deployment: { e: d, enviar: enviarD },
+          daemonset: { e: ds, enviar: enviarDS },
+          abrir: (id) => navegar(id ? `/labs/${id}` : '/'),
+          secciones: () => titulos().map((h) => h.textContent),
+          irA: (t) => titulos().find((h) => normal(h.textContent).includes(normal(t)))?.scrollIntoView(),
+          elegir: (s) => {
+            elegir(s)
+            // Espera a que React pinte la nueva selección antes de llevarla a la vista.
+            requestAnimationFrame(() => requestAnimationFrame(() =>
+              pagina.current?.querySelector('.linea[data-activa="true"]')?.scrollIntoView({ block: 'center' })))
+          },
+          ponerEfecto: setEfecto,
+        }} />
+      </div>
+    </div>
   )
 }
 
-const NoExiste = () => (
-  <main className="ancho inicio"><h1>Esta página no existe</h1><p><Link to="/">Ver todos los labs</Link></p></main>
-)
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <nav className="barra"><div className="ancho"><Link className="marca" to="/"><img src="/bandera.svg" alt="" width="24" height="24" />Bitácora</Link>{labs.map((l) => <NavLink key={l.id} to={`/labs/${l.id}`}>{l.titulo}</NavLink>)}</div></nav>
-      <Routes>
-        <Route path="/" element={<Inicio />} />
-        <Route path="/labs/:id" element={<PaginaLab />} />
-        <Route path="*" element={<NoExiste />} />
-      </Routes>
-    </BrowserRouter>
-  </StrictMode>,
-)
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)

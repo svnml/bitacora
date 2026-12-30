@@ -1,19 +1,15 @@
-import { useMemo, useState } from 'react'
-import type { Lab } from './labs'
-import { colorear, ubicar } from './yaml'
+import { useMemo } from 'react'
+import { bloquesDe, type Lab } from './labs'
+import { colorear } from './yaml'
 
-export function Codigo({ lab }: { lab: Lab }) {
-  const [archivo, setArchivo] = useState(lab.archivos[0]!.nombre)
-  const [elegida, setElegida] = useState(0)
+export type Seleccion = { archivo: string; bloque: number }
+
+export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Seleccion; elegir: (s: Seleccion) => void }) {
+  const { archivo, bloque: elegida } = seleccion
+  const setElegida = (bloque: number) => elegir({ archivo, bloque })
   const { fuente } = lab.archivos.find((a) => a.nombre === archivo)!
 
-  const bloques = useMemo(
-    () => lab.anotaciones
-      .filter((a) => a.archivo === archivo)
-      .map((a) => ({ ...a, rango: ubicar(fuente, a.ruta)! }))
-      .sort((a, b) => a.rango.desde - b.rango.desde),
-    [lab, archivo, fuente],
-  )
+  const bloques = useMemo(() => bloquesDe(lab, archivo), [lab, archivo])
   const actual = bloques[elegida]!
 
   /** El bloque más específico que contiene la línea. */
@@ -27,12 +23,12 @@ export function Codigo({ lab }: { lab: Lab }) {
   return (
     <section className="ancho codigo" aria-labelledby="t-codigo">
       <h2 id="t-codigo">El código, bloque por bloque</h2>
-      <p>Son los archivos reales de <code>{lab.carpeta}</code>. Haz clic en cualquier línea subrayada para ver qué hace.</p>
+      <p>Son los archivos reales de <code>{lab.carpeta}</code>. Haz clic en una línea subrayada, o escribe <code>explica</code> y el nombre del campo.</p>
 
       <div className="archivos" role="group" aria-label="Archivos">
         {lab.archivos.map((a) => (
           <button key={a.nombre} aria-pressed={a.nombre === archivo}
-            onClick={() => { setArchivo(a.nombre); setElegida(0) }}>{a.nombre}</button>
+            onClick={() => elegir({ archivo: a.nombre, bloque: 0 })}>{a.nombre}</button>
         ))}
       </div>
 
