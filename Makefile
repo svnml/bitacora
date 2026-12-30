@@ -14,12 +14,18 @@ NS_ingress    := ingress
 CARGA_ingress := deployment/traefik
 NS_colas    := colas
 CARGA_colas := deployment/cola deployment/valkey deployment/consumidor
+NS_statefulset    := datos
+CARGA_statefulset := statefulset/postgres
+NS_seguridad    := seguridad
+CARGA_seguridad := deployment/api deployment/panel deployment/intruso
+NS_autoescalado    := escala
+CARGA_autoescalado := deployment/calculadora
 NS    := $(NS_$(LAB))
 CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -64,8 +70,14 @@ construir-colas:
 requisitos-colas: construir-colas
 	k3d image import $(IMAGEN_COLAS) -c bitacora
 
-desplegar: $(if $(filter ingress colas,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress o colas."; exit 1; }
+# La clave se inventa aquí y vive solo en el clúster: nunca pasa por el repositorio.
+requisitos-statefulset:
+	@$(KUBECTL) apply -f labs/statefulset/manifests/namespace.yaml
+	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
+	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
+
+desplegar: $(if $(filter ingress colas statefulset,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad o autoescalado."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	else $(KUBECTL) apply -f labs/$(LAB)/manifests/namespace.yaml && $(KUBECTL) apply -f labs/$(LAB)/manifests/; fi
 	@for c in $(CARGA); do $(KUBECTL) -n $(NS) rollout status $$c --timeout=120s || exit 1; done
@@ -81,6 +93,9 @@ else ifeq ($(LAB),ingress)
 else
 	$(KUBECTL) -n bitacora port-forward service/web 8088:80
 endif
+
+sql: ## Consulta la base del lab de StatefulSet, por ejemplo SQL="select * from pedidos"
+	@$(KUBECTL) -n datos exec postgres-0 -c postgres -- psql -U postgres -d tienda -c "$(SQL)"
 
 cola: ## Maneja el lab de colas, por ejemplo ORDEN="enviar pedido 5"
 	@$(KUBECTL) -n colas exec deployment/consumidor -- /colas $(ORDEN)

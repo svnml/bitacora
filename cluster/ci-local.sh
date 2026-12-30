@@ -42,8 +42,12 @@ else
   echo "Aviso: sin Docker Desktop, act puede fallar al traspasar la imagen entre trabajos (nektos/act#6114)."
 fi
 
+# Compilar el SDK de AWS pide más de 1 GB. Con el clúster encendido no hay tanto, así que Go compila
+# de a un paquete y guarda el resultado en volúmenes: solo la primera vez es lenta.
 "$PWD/$ACT" pull_request ${1:+--job "$1"} --directory "$COPIA" --bind --rm --no-cache-server \
   --container-daemon-socket unix:///var/run/docker.sock \
   --action-cache-path "$PWD/.herramientas/acciones" \
   --artifact-server-path "$PWD/.herramientas/artefactos" \
+  --env GOFLAGS=-p=1 --env GOMEMLIMIT=500MiB --env GOMAXPROCS=2 \
+  --container-options "-v bitacora-go-build:/root/.cache/go-build -v bitacora-go-mod:/root/go/pkg/mod" \
   --platform ubuntu-24.04="$RUNNER"

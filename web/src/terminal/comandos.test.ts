@@ -6,6 +6,9 @@ import * as O from '../simuladores/observabilidad'
 import * as I from '../simuladores/ingress'
 import * as C from '../simuladores/cicd'
 import * as Q from '../simuladores/colas'
+import * as SS from '../simuladores/statefulset'
+import * as SG from '../simuladores/seguridad'
+import * as A from '../simuladores/autoescalado'
 import { completar, ejecutar, type Contexto } from './comandos'
 
 let c: Contexto
@@ -13,7 +16,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -69,7 +72,7 @@ it('completa con Tab', () => {
   expect(completar('exp', c)).toEqual({ linea: 'explica ', opciones: [] })
   expect(completar('cd da', c).linea).toBe('cd daemonset ')
   expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
-  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'correr', 'caer', 'crt'])
+  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'correr', 'caer', 'carga', 'crt'])
   expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
 })
 
@@ -131,4 +134,37 @@ it('en colas envía mensajes y muestra el estado', () => {
   ejecutar('devolver', c); expect(c.colas.enviar).toHaveBeenLastCalledWith({ tipo: 'devolver' })
   expect(ejecutar('enviar nada', c)[0]).toContain('repetido')
   expect(ejecutar('estado', c)).toHaveLength(5)
+})
+
+it('en statefulset maneja pods y volúmenes', () => {
+  expect(ejecutar('escribir', c)[0]).toContain('cd statefulset')
+  en('statefulset')
+  expect(ejecutar('kubectl get pods', c)).toEqual(['postgres-0   Running'])
+  ejecutar('k scale statefulset postgres --replicas=3', c); expect(c.statefulset.enviar).toHaveBeenLastCalledWith({ tipo: 'escalar', replicas: 3 })
+  expect(ejecutar('kubectl scale statefulset postgres', c)[0]).toContain('entre 0 y 3')
+  ejecutar('kubectl delete pod postgres-0', c); expect(c.statefulset.enviar).toHaveBeenLastCalledWith({ tipo: 'borrar', i: 0 })
+  expect(ejecutar('kubectl delete pod postgres-2', c)[0]).toContain('No existe')
+  expect(ejecutar('kubectl delete pvc datos-postgres-0', c)[0]).toContain('en uso')
+  expect(completar('kubectl delete pvc ', c).linea).toBe('kubectl delete pvc datos-postgres-0 ')
+  expect(ejecutar('kubectl drain', c)[0]).toContain('Prueba')
+  expect(ejecutar('publicar', c)[0]).toContain('Prueba')
+})
+
+it('en seguridad prueba accesos y quita reglas', () => {
+  en('seguridad')
+  expect(ejecutar('probar panel api', c)[0]).toContain('200')
+  expect(ejecutar('probar panel secretos', c)[0]).toContain('403')
+  expect(ejecutar('probar nadie', c)[0]).toContain('Usa: probar')
+  ejecutar('quitar dns', c); expect(c.seguridad.enviar).toHaveBeenLastCalledWith({ tipo: 'regla', id: 'dns', activa: false })
+  ejecutar('volver RoleBinding', c); expect(c.seguridad.enviar).toHaveBeenLastCalledWith({ tipo: 'regla', id: 'binding', activa: true })
+  expect(completar('probar panel ', c).opciones).toContain('secretos')
+  expect(ejecutar('kubectl get pods', c)[0]).toContain('Prueba')
+})
+
+it('en autoescalado cambia la carga', () => {
+  en('autoescalado')
+  ejecutar('carga 3', c); expect(c.autoescalado.enviar).toHaveBeenLastCalledWith({ tipo: 'carga', n: 3 })
+  for (const o of ['carga', 'carga 9', 'carga x']) expect(ejecutar(o, c)[0]).toContain('de 0 a 5')
+  expect(ejecutar('kubectl get hpa', c)[1]).toContain('cpu: 0%/60%')
+  ejecutar('quitar requests', c); expect(c.autoescalado.enviar).toHaveBeenLastCalledWith({ tipo: 'requests', valor: false })
 })

@@ -13,6 +13,12 @@ import * as O from './simuladores/observabilidad'
 import * as I from './simuladores/ingress'
 import * as C from './simuladores/cicd'
 import * as Q from './simuladores/colas'
+import * as SS from './simuladores/statefulset'
+import * as SG from './simuladores/seguridad'
+import * as A from './simuladores/autoescalado'
+import { VistaStatefulSet } from './simuladores/VistaStatefulSet'
+import { VistaSeguridad } from './simuladores/VistaSeguridad'
+import { VistaAutoescalado } from './simuladores/VistaAutoescalado'
 import { VistaColas } from './simuladores/VistaColas'
 import { VistaCicd } from './simuladores/VistaCicd'
 import { VistaDaemonSet } from './simuladores/VistaDaemonSet'
@@ -124,6 +130,11 @@ function App() {
   useReloj(C.terminado(cicd) || lab?.id !== 'cicd' || seccion?.id !== 'simulador', useCallback(() => enviarC({ tipo: 'paso' }), []))
   const [colas, enviarQ] = useReducer(Q.reducir, null, Q.inicial)
   useReloj(Q.quieto(colas) || lab?.id !== 'colas' || seccion?.id !== 'simulador', useCallback(() => enviarQ({ tipo: 'paso' }), []))
+  const [ss, enviarSS] = useReducer(SS.reducir, null, SS.inicial)
+  useReloj(SS.estable(ss) || lab?.id !== 'statefulset' || seccion?.id !== 'simulador', useCallback(() => enviarSS({ tipo: 'paso' }), []))
+  const [sg, enviarSG] = useReducer(SG.reducir, null, SG.inicial)
+  const [auto, enviarA] = useReducer(A.reducir, null, A.inicial)
+  useReloj(lab?.id !== 'autoescalado' || seccion?.id !== 'simulador', useCallback(() => enviarA({ tipo: 'paso' }), []))
   // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
   useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
@@ -164,6 +175,9 @@ function App() {
                 : lab.id === 'ingress' ? <VistaIngress e={ing} enviar={enviarI} />
                 : lab.id === 'cicd' ? <VistaCicd e={cicd} enviar={enviarC} />
                 : lab.id === 'colas' ? <VistaColas e={colas} enviar={enviarQ} />
+                : lab.id === 'statefulset' ? <VistaStatefulSet e={ss} enviar={enviarSS} />
+                : lab.id === 'seguridad' ? <VistaSeguridad e={sg} enviar={enviarSG} />
+                : lab.id === 'autoescalado' ? <VistaAutoescalado e={auto} enviar={enviarA} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
@@ -182,6 +196,9 @@ function App() {
           ingress: { e: ing, enviar: enviarI },
           cicd: { e: cicd, enviar: enviarC },
           colas: { e: colas, enviar: enviarQ },
+          statefulset: { e: ss, enviar: enviarSS },
+          seguridad: { e: sg, enviar: enviarSG },
+          autoescalado: { e: auto, enviar: enviarA },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

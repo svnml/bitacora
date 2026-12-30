@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: panel
+  namespace: seguridad
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ver-pods
+  namespace: seguridad
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: panel-ve-pods
+  namespace: seguridad
+subjects:
+  - kind: ServiceAccount
+    name: panel
+    namespace: seguridad
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ver-pods

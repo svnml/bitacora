@@ -1,0 +1,97 @@
+# Explicaciones de los manifiestos. "ruta" apunta a un campo del YAML; la web calcula las líneas.
+
+- archivo: hpa.yaml
+  ruta: "spec.scaleTargetRef"
+  titulo: "Qué escala"
+  texto: "El HPA solo cambia el número de réplicas de este Deployment. El resto sigue igual."
+  siFalta: "Es obligatorio."
+
+- archivo: hpa.yaml
+  ruta: "spec.minReplicas"
+  titulo: "El piso"
+  texto: "Dos, para que siga atendiendo si cae un nodo, y para absorber una subida mientras llegan más."
+  siFalta: "Es 1."
+
+- archivo: hpa.yaml
+  ruta: "spec.maxReplicas"
+  titulo: "El techo"
+  texto: "Protege el presupuesto y a lo que hay detrás. De poco sirven 50 pods si la base de datos aguanta 20 conexiones."
+  siFalta: "Es obligatorio."
+
+- archivo: hpa.yaml
+  ruta: "spec.metrics.0"
+  titulo: "Cuándo escala"
+  texto: "Mantiene el uso promedio cerca del 60 % de lo que cada pod pidió en requests, no de su límite. El 40 % que sobra cubre la subida mientras arrancan los nuevos."
+  siFalta: "Usa CPU al 80 %."
+
+- archivo: hpa.yaml
+  ruta: "spec.behavior"
+  titulo: "Subir rápido, bajar lento"
+  texto: "Para bajar espera a que durante 60 segundos nunca haya hecho falta más. Evita quitar pods en una pausa y crearlos de nuevo al rato."
+  siFalta: "Son 300 segundos, un buen valor en producción. Aquí es menor para no hacerte esperar."
+
+- archivo: calculadora.yaml
+  ruta: "Deployment/spec"
+  titulo: "Sin replicas, a propósito"
+  texto: "Ese número ahora lo decide el HPA."
+  siFalta: "Aquí falta adrede. Si estuviera, cada \"kubectl apply\" devolvería las réplicas a ese valor en plena carga."
+
+- archivo: calculadora.yaml
+  ruta: "ConfigMap/data"
+  titulo: "Un programa que gasta CPU"
+  texto: "Cada petición cuenta hasta 20.000. No sirve para nada más, pero permite ver al HPA trabajar."
+  siFalta: "No habría carga que medir."
+
+- archivo: calculadora.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.resources.requests"
+  titulo: "Lo que se reserva"
+  texto: "El scheduler busca un nodo con este espacio libre, y el HPA calcula sus porcentajes sobre este número. 100m es una décima de núcleo."
+  siFalta: "Si hay límite, se copia de él. Si tampoco hay, el HPA muestra <unknown> y no escala."
+
+- archivo: calculadora.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.resources.limits"
+  titulo: "El tope"
+  texto: "Pasarse de CPU solo lo frena. Pasarse de memoria lo mata, con OOMKilled. Por eso muchos equipos ponen siempre límite de memoria y no de CPU."
+  siFalta: "Un pod podría dejar sin recursos a sus vecinos del nodo."
+
+- archivo: calculadora.yaml
+  ruta: "Deployment/spec.template.spec.topologySpreadConstraints"
+  titulo: "Repartidos entre nodos"
+  texto: "Con ScheduleAnyway es una preferencia: si no se puede, igual los crea."
+  siFalta: "Podrían quedar todos en un nodo y caer juntos."
+
+- archivo: pdb.yaml
+  ruta: "spec.maxUnavailable"
+  titulo: "Cuántos pueden faltar"
+  texto: "Durante un mantenimiento, como un \"kubectl drain\", se retiran de a uno. No protege de un nodo que se apaga de golpe."
+  siFalta: "Al vaciar un nodo se irían todos sus pods a la vez."
+
+- archivo: pdb.yaml
+  ruta: "spec.selector"
+  titulo: "A quién protege"
+  texto: "Debe calzar con las etiquetas de los pods."
+  siFalta: "Vacío protegería a todos los pods del namespace."
+
+- archivo: cuota.yaml
+  ruta: "spec.hard"
+  titulo: "El límite del namespace"
+  texto: "Suma todos sus pods. Evita que un equipo, o un HPA mal puesto, se quede con el clúster."
+  siFalta: "Solo lo frenaría el tamaño de los nodos."
+
+- archivo: carga.yaml
+  ruta: "spec.replicas"
+  titulo: "Los clientes, apagados"
+  texto: "Cada réplica pide cálculos sin parar. Parte en cero; tú decides cuándo empieza."
+  siFalta: "Sería 1, y el clúster gastaría CPU todo el tiempo."
+
+- archivo: carga.yaml
+  ruta: "spec.template.spec.containers.0.args"
+  titulo: "Pedir sin descanso"
+  texto: "Espera cada respuesta antes de pedir de nuevo. Si la calculadora va lenta, el cliente también, como ocurre con usuarios reales."
+  siFalta: "No generaría carga."
+
+- archivo: namespace.yaml
+  ruta: "metadata.labels"
+  titulo: "Reglas estrictas"
+  texto: "Kubernetes rechaza aquí cualquier pod que corra como root o pida permisos extra."
+  siFalta: "Nada lo impediría, y un descuido pasaría inadvertido."

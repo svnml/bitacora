@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: carga
+  namespace: escala
+  labels:
+    app.kubernetes.io/name: carga
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: carga
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: carga
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 1
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: carga
+          image: busybox:1.38.0
+          command: [sh, -c]
+          args: ["while true; do wget -qO- -T 5 http://calculadora/cgi-bin/calcular >/dev/null; done"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              cpu: 50m
+              memory: 16Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

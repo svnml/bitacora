@@ -1,0 +1,127 @@
+# Explicaciones de los manifiestos. "ruta" apunta a un campo del YAML; la web calcula las líneas.
+
+- archivo: postgres.yaml
+  ruta: "Service/spec.clusterIP"
+  titulo: "Un Service sin IP propia"
+  texto: "Con None, el nombre \"postgres\" devuelve las IP de los pods en vez de una sola. Además, cada pod recibe un nombre fijo: \"postgres-0.postgres\". Se llama Service headless."
+  siFalta: "El Service repartiría conexiones al azar y los pods no tendrían nombre propio en el DNS."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.serviceName"
+  titulo: "Quién publica los nombres"
+  texto: "Une el StatefulSet con el Service headless de arriba. Los nombres de los pods se forman con él."
+  siFalta: "\"postgres-0.postgres\" no existiría, y el respaldo no podría encontrar la base."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.replicas"
+  titulo: "Una, y no por ahorrar"
+  texto: "Kubernetes crea copias del proceso, no de los datos. Dos réplicas serían dos bases distintas. Para replicar de verdad se configura Postgres, o se usa un operador como CloudNativePG."
+  siFalta: "También es 1."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.persistentVolumeClaimRetentionPolicy"
+  titulo: "Qué pasa con los discos"
+  texto: "Retain los conserva al achicar y al borrar el StatefulSet. Prefieres pagar un disco de más a perder datos por un comando."
+  siFalta: "También es Retain. Aquí queda escrito para que nadie lo dude."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.securityContext"
+  titulo: "Un usuario sin privilegios"
+  texto: "70 es el usuario postgres de esta imagen. fsGroup pide que el volumen se pueda escribir con ese grupo."
+  siFalta: "El namespace rechazaría el pod, porque la imagen parte como root."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.terminationGracePeriodSeconds"
+  titulo: "Tiempo para cerrar la base"
+  texto: "Postgres termina las consultas y escribe lo pendiente en disco antes de salir."
+  siFalta: "Son 30 segundos. Si no alcanzan, el proceso se corta y al volver debe recuperarse, lo que demora el arranque."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.containers.0.env"
+  titulo: "La clave viene de un Secret"
+  texto: "La crea \"make desplegar\" al azar y solo vive en el clúster. Postgres la usa una única vez, cuando el volumen está vacío."
+  siFalta: "Postgres se niega a crear una base sin clave."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.containers.0.startupProbe"
+  titulo: "Paciencia al arrancar"
+  texto: "Da hasta dos minutos para partir, porque una base que se cerró mal tarda en recuperarse. Pregunta por 127.0.0.1 para no confundir el arranque temporal que hace la imagen la primera vez."
+  siFalta: "El pod podría figurar listo antes de estarlo."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.containers.0.readinessProbe"
+  titulo: "Lista para recibir consultas"
+  texto: "Mientras falle, el pod sale del Service. No hay livenessProbe a propósito: reiniciar una base ocupada suele empeorar las cosas."
+  siFalta: "Recibiría conexiones que no puede atender."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.containers.0.volumeMounts"
+  titulo: "Dónde escribe"
+  texto: "Solo \"datos\" sobrevive al pod. El resto son carpetas temporales, necesarias porque el sistema de archivos es de solo lectura."
+  siFalta: "Sin \"datos\", la base se borraría con cada reinicio."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.volumeClaimTemplates"
+  titulo: "Un disco por pod"
+  texto: "Es la diferencia central con un Deployment. Cada pod recibe su propio volumen, llamado \"datos-postgres-0\", y al volver encuentra el mismo."
+  siFalta: "Habría que compartir un único volumen, y dos Postgres sobre los mismos archivos los corrompen."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.volumeClaimTemplates.0.spec.accessModes"
+  titulo: "Montado en un solo nodo"
+  texto: "ReadWriteOnce permite usarlo desde un nodo a la vez. Es lo que ofrecen los discos en la nube, como EBS. Para compartir archivos entre nodos se usa ReadWriteMany, por ejemplo con EFS."
+  siFalta: "Es obligatorio."
+
+- archivo: respaldo.yaml
+  ruta: "PersistentVolumeClaim/spec"
+  titulo: "El disco de los respaldos"
+  texto: "Está separado del de la base, pero en el mismo clúster. Protege de un borrado por error, no de perder la máquina. En producción se copian a otro lugar, como S3."
+  siFalta: "Los respaldos desaparecerían al terminar cada Job."
+
+- archivo: respaldo.yaml
+  ruta: "CronJob/spec.schedule"
+  titulo: "Cuándo corre"
+  texto: "Minuto, hora, día, mes y día de la semana. Todos los días a las 3:00."
+  siFalta: "Es obligatorio."
+
+- archivo: respaldo.yaml
+  ruta: "CronJob/spec.timeZone"
+  titulo: "En qué hora vive"
+  texto: "Sin esto, las 3:00 son las del reloj del plano de control, que casi siempre está en UTC."
+  siFalta: "El respaldo correría a medianoche o en pleno horario de uso."
+
+- archivo: respaldo.yaml
+  ruta: "CronJob/spec.concurrencyPolicy"
+  titulo: "Nunca dos a la vez"
+  texto: "Si el anterior sigue corriendo, se salta este turno."
+  siFalta: "Es Allow. Si los respaldos se alargan, se acumulan y ahogan la base."
+
+- archivo: respaldo.yaml
+  ruta: "CronJob/spec.startingDeadlineSeconds"
+  titulo: "Si se perdió la hora"
+  texto: "Si el clúster estaba apagado a las 3:00, todavía puede partir hasta una hora después."
+  siFalta: "Se intentaría igual, pero después de 100 turnos perdidos el CronJob podría dejar de programarse."
+
+- archivo: respaldo.yaml
+  ruta: "CronJob/spec.jobTemplate.spec.activeDeadlineSeconds"
+  titulo: "Un límite de tiempo"
+  texto: "A los 5 minutos se cancela. Un respaldo colgado cuenta como fallido, y eso se puede alertar."
+  siFalta: "Podría quedar corriendo para siempre y, con Forbid, impedir todos los siguientes."
+
+- archivo: respaldo.yaml
+  ruta: "CronJob/spec.jobTemplate.spec.template.spec.containers.0.args"
+  titulo: "El respaldo"
+  texto: "Escribe con un nombre provisorio, comprueba que se puede leer y recién entonces lo da por bueno. Conserva los últimos 7."
+  siFalta: "Un respaldo cortado a la mitad se vería igual que uno sano, y lo sabrías el día que lo necesites."
+
+- archivo: inicio.yaml
+  ruta: "data"
+  titulo: "Las tablas iniciales"
+  texto: "La imagen ejecuta estos archivos solo cuando el volumen está vacío. Cambiarlos después no hace nada; para eso existen las migraciones."
+  siFalta: "La base partiría sin tablas."
+
+- archivo: namespace.yaml
+  ruta: "metadata.labels"
+  titulo: "Reglas estrictas"
+  texto: "Kubernetes rechaza aquí cualquier pod que corra como root o pida permisos extra."
+  siFalta: "Nada lo impediría, y un descuido pasaría inadvertido."

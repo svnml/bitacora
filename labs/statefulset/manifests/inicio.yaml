@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inicio
+  namespace: datos
+data:
+  tablas.sql: |
+    CREATE TABLE pedidos (
+      id      serial PRIMARY KEY,
+      cliente text NOT NULL,
+      creado  timestamptz NOT NULL DEFAULT now()
+    );

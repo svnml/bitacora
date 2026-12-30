@@ -53,6 +53,15 @@ export const labs: Lab[] = [
     'Procesa pedidos con un consumidor en Go: reintenta, no cobra dos veces y aparta lo que no tiene arreglo.',
     ['app/aplicacion/procesar.go', 'app/aplicacion/puertos.go', 'app/dominio/pedido.go', 'app/adaptadores/sqs.go', 'app/adaptadores/valkey.go',
       'manifests/cola.yaml', 'manifests/consumidor.yaml', 'manifests/valkey.yaml', 'manifests/namespace.yaml'], 'labs/colas'),
+  armar('statefulset', 'StatefulSet',
+    'Corre una base de datos que conserva sus datos, guarda su clave en un Secret y se respalda sola.',
+    ['postgres.yaml', 'respaldo.yaml', 'inicio.yaml', 'namespace.yaml']),
+  armar('seguridad', 'Permisos y red',
+    'Decide qué puede hacer cada pod en el clúster y con quién puede hablar, con RBAC y NetworkPolicy.',
+    ['permisos.yaml', 'negar-todo.yaml', 'dns.yaml', 'api-entrada.yaml', 'panel-salida.yaml', 'clientes.yaml', 'api.yaml', 'namespace.yaml']),
+  armar('autoescalado', 'Autoescalado',
+    'Agrega y quita pods según la carga, reparte la CPU y mantiene el servicio durante un mantenimiento.',
+    ['hpa.yaml', 'calculadora.yaml', 'pdb.yaml', 'cuota.yaml', 'carga.yaml', 'namespace.yaml']),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }

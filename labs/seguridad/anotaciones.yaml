@@ -1,0 +1,121 @@
+# Explicaciones de los manifiestos. "ruta" apunta a un campo del YAML; la web calcula las líneas.
+
+- archivo: permisos.yaml
+  ruta: "ServiceAccount/metadata"
+  titulo: "La identidad de un pod"
+  texto: "Una persona entra con su usuario; un pod, con una ServiceAccount. Conviene una por aplicación, para dar a cada una solo lo suyo."
+  siFalta: "El pod usaría \"default\", que comparten todos los del namespace. Un permiso para uno sería para todos."
+
+- archivo: permisos.yaml
+  ruta: "Role/rules"
+  titulo: "Qué se puede hacer"
+  texto: "Verbos sobre recursos. RBAC solo permite; no existe una regla para negar. Lo que no aparece aquí está prohibido."
+  siFalta: "No tendría permiso para nada."
+
+- archivo: permisos.yaml
+  ruta: "Role/rules.0.verbs"
+  titulo: "Los verbos justos"
+  texto: "get lee uno, list lee todos y watch avisa de cambios. Evita \"*\": incluiría borrar, y también lo que se agregue en el futuro."
+  siFalta: "Es obligatorio."
+
+- archivo: permisos.yaml
+  ruta: "RoleBinding/subjects"
+  titulo: "Quién recibe el permiso"
+  texto: "Une la cuenta con el Role. Kubernetes no comprueba que la cuenta exista, así que un error de tipeo pasa en silencio."
+  siFalta: "El Role existiría, pero nadie lo tendría."
+
+- archivo: permisos.yaml
+  ruta: "RoleBinding/roleRef"
+  titulo: "Qué permiso recibe"
+  texto: "No se puede cambiar después: hay que borrar el RoleBinding y crearlo de nuevo. Un RoleBinding vale solo en su namespace; un ClusterRoleBinding, en todo el clúster."
+  siFalta: "Es obligatorio."
+
+- archivo: negar-todo.yaml
+  ruta: "spec.podSelector"
+  titulo: "A quién afecta"
+  texto: "Vacío significa todos los pods del namespace."
+  siFalta: "Es obligatorio."
+
+- archivo: negar-todo.yaml
+  ruta: "spec.policyTypes"
+  titulo: "Cerrar primero, abrir después"
+  texto: "Al nombrar Ingress y Egress sin dar reglas, nadie entra ni sale. Las demás políticas suman permisos encima."
+  siFalta: "Kubernetes deja hablar a todos con todos. Un pod comprometido llegaría a cualquier otro del clúster."
+
+- archivo: dns.yaml
+  ruta: "spec.egress.0.to"
+  titulo: "Solo hacia el DNS"
+  texto: "namespaceSelector y podSelector van en el mismo elemento, así que se exigen ambos. Con un guion delante de podSelector serían dos opciones, y bastaría cumplir una."
+  siFalta: "Permitiría salir por el puerto 53 hacia cualquier destino, una vía conocida para sacar datos."
+
+- archivo: dns.yaml
+  ruta: "spec.egress.0.ports"
+  titulo: "UDP y también TCP"
+  texto: "Las consultas usan UDP, pero las respuestas largas pasan a TCP."
+  siFalta: "Se abrirían todos los puertos de CoreDNS. Y con solo UDP, algunos nombres fallarían de vez en cuando."
+
+- archivo: api-entrada.yaml
+  ruta: "spec.podSelector"
+  titulo: "Protege a la api"
+  texto: "La política se aplica al que recibe. Habla de etiquetas y no de IP, porque las IP cambian con cada pod."
+  siFalta: "Es obligatorio."
+
+- archivo: api-entrada.yaml
+  ruta: "spec.ingress.0.from"
+  titulo: "Solo el panel"
+  texto: "Cualquier pod con esta etiqueta puede entrar. Quien pueda crear pods aquí puede ponérsela, por lo que RBAC y la red se cuidan juntos."
+  siFalta: "Entraría cualquiera, incluso desde otros namespaces."
+
+- archivo: api-entrada.yaml
+  ruta: "spec.ingress.0.ports"
+  titulo: "El puerto del pod, no el del Service"
+  texto: "El Service escucha en 80, pero la política se revisa cuando la conexión ya va hacia el pod, en 8080. Es el error más común al escribirlas."
+  siFalta: "Se permitirían todos los puertos."
+
+- archivo: panel-salida.yaml
+  ruta: "spec.egress.0"
+  titulo: "La otra mitad"
+  texto: "Con la salida cerrada, permitir la entrada en la api no basta. Las dos puntas deben aceptar."
+  siFalta: "El panel no podría conectarse, aunque la api lo permita."
+
+- archivo: panel-salida.yaml
+  ruta: "spec.egress.1"
+  titulo: "Hacia la API de Kubernetes"
+  texto: "El 6443 es el puerto real de la API en k3s; en EKS o GKE es 443. No limita el destino porque esa IP cambia entre clústeres. En producción se agrega con ipBlock."
+  siFalta: "El panel no podría listar pods, aunque RBAC lo permita. Fallaría por tiempo, no con un 403."
+
+- archivo: clientes.yaml
+  ruta: "Deployment/spec.template.spec.serviceAccountName"
+  titulo: "Con esta identidad"
+  texto: "Kubernetes deja en el pod un token de esta cuenta, que se renueva solo."
+  siFalta: "Usaría la cuenta \"default\"."
+
+- archivo: clientes.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.command"
+  titulo: "Un pod para probar"
+  texto: "No hace nada; espera a que ejecutes curl dentro de él."
+  siFalta: "curl terminaría de inmediato y el pod se reiniciaría sin parar."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.template.spec.automountServiceAccountToken"
+  titulo: "Sin token si no lo usa"
+  texto: "Esta api nunca habla con Kubernetes, así que no lleva credencial. Si alguien entra al pod, no encuentra nada que robar."
+  siFalta: "Recibiría un token de la cuenta \"default\"."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.readinessProbe"
+  titulo: "La red no bloquea las probes"
+  texto: "Las hace el kubelet desde el propio nodo, y las políticas deben dejarlo pasar. Por eso un pod puede verse sano y aun así ser inalcanzable."
+  siFalta: "El Service le enviaría tráfico antes de que responda."
+
+- archivo: api.yaml
+  ruta: "Service/spec.ports"
+  titulo: "De 80 a 8080"
+  texto: "Quien llama usa el 80. El Service lo traduce al puerto \"http\" del contenedor."
+  siFalta: "Es obligatorio."
+
+- archivo: namespace.yaml
+  ruta: "metadata.labels"
+  titulo: "La tercera barrera"
+  texto: "RBAC decide quién puede pedir algo, la red con quién se habla, y esto qué pods se aceptan. \"restricted\" prohíbe correr como root o con privilegios."
+  siFalta: "Quien pueda crear pods podría crear uno privilegiado y tomar control del nodo."

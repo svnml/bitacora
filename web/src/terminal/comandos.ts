@@ -14,6 +14,10 @@ import type { Accion as AccionC, Estado as EstadoC } from '../simuladores/cicd'
 import * as C from '../simuladores/cicd'
 import type { Accion as AccionQ, Estado as EstadoQ } from '../simuladores/colas'
 import * as Q from '../simuladores/colas'
+import * as SS from '../simuladores/statefulset'
+import * as SG from '../simuladores/seguridad'
+import * as A from '../simuladores/autoescalado'
+import type { Mando } from '../simuladores/mando'
 import type { Fase } from '../simuladores/comun'
 
 /** Todo lo que la terminal puede ver o cambiar de la app. */
@@ -27,6 +31,9 @@ export type Contexto = {
   ingress: { e: EstadoI; enviar: (a: AccionI) => void }
   cicd: { e: EstadoC; enviar: (a: AccionC) => void }
   colas: { e: EstadoQ; enviar: (a: AccionQ) => void }
+  statefulset: { e: SS.Estado; enviar: (a: SS.Accion) => void }
+  seguridad: { e: SG.Estado; enviar: (a: SG.Accion) => void }
+  autoescalado: { e: A.Estado; enviar: (a: A.Accion) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -53,6 +60,9 @@ const AYUDA = [
   'fallar agent-0      provoca una falla; "volver agent-0" la arregla',
   'curl https://...    sigue una petición (en Ingress)',
   'enviar defectuoso   manda un mensaje (en Colas); también: caer, devolver',
+  'escribir servicio   agrega una fila (en StatefulSet)',
+  'probar panel api    prueba un acceso (en Permisos y red)',
+  'carga 3             cambia la carga (en Autoescalado)',
   'correr main         ejecuta el pipeline (en CI/CD); también: correr pr',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
@@ -80,6 +90,24 @@ const SIN_PODS: Record<string, string[]> = {
   colas: ['Este simulador usa mensajes. Prueba: enviar pedido, enviar defectuoso, estado'],
   cicd: ['Este simulador ejecuta un pipeline. Prueba: correr main, fallar pruebas'],
 }
+
+/** Los simuladores que definen sus propias órdenes, ya unidas al estado actual. */
+function mandoDe(c: Contexto) {
+  const unir = <E, X>(m: Mando<E, X>, { e, enviar }: { e: E; enviar: (a: X) => void }) => ({
+    pista: m.pista,
+    ordenes: Object.keys(m.ordenes),
+    ejecutar: (orden: string, args: string[]) => m.ordenes[orden]?.(args, e, enviar) ?? [m.pista],
+    opciones: (orden: string, previos: string[]) => m.opciones(orden, previos, e),
+  })
+  switch (c.lab?.id) {
+    case 'statefulset': return unir(SS.mando, c.statefulset)
+    case 'seguridad': return unir(SG.mando, c.seguridad)
+    case 'autoescalado': return unir(A.mando, c.autoescalado)
+    default: return null
+  }
+}
+/** Órdenes que solo existen en un lab, para decir dónde usarlas. */
+const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado' }
 
 function curl(args: string[], c: Contexto): string[] {
   if (c.lab?.id !== 'ingress') return ['curl es del lab de Ingress: cd ingress/simulador']
@@ -280,6 +308,14 @@ function abrir(destino: string, c: Contexto): string[] {
 export function ejecutar(linea: string, c: Contexto): string[] {
   const [orden = '', ...args] = linea.trim().split(/\s+/)
   const resto = args.join(' ')
+  const nombre = normal(orden) === 'k' ? 'kubectl' : normal(orden)
+  const mando = mandoDe(c)
+  if (mando?.ordenes.includes(nombre)) {
+    c.irA('simulador')
+    return mando.ejecutar(nombre, args.map((a) => a.toLowerCase()))
+  }
+  if (PROPIAS[nombre]) return [`Ese comando es de otro lab: cd ${PROPIAS[nombre]}/simulador`]
+  if (mando && ['kubectl', 'publicar', 'fallar', 'quitar', 'volver'].includes(nombre)) return [mando.pista]
   switch (normal(orden)) {
     case '': return []
     case 'ayuda': case 'help': case '?': return AYUDA
@@ -346,11 +382,13 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas
   if (!orden) return COMANDOS
+  const mando = mandoDe(c), propia = orden === 'k' ? 'kubectl' : orden
+  if (mando?.ordenes.includes(propia)) return mando.opciones(propia, args)
   const kube = orden === 'kubectl' || orden === 'k'
   if (kube && args.length === 0) return ['get', 'delete', 'scale', 'rollout']
   if (kube && args[0] === 'get') return ['pods', 'nodes', 'deployment', 'daemonset']

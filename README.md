@@ -10,6 +10,9 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [Ingress with TLS](labs/ingress/README.md) | Ready |
 | [CI/CD](labs/cicd/README.md) | Ready |
 | [Queues and DLQ](labs/colas/README.md) (Go, SQS) | Ready |
+| [StatefulSet and volumes](labs/statefulset/README.md) (Postgres, Secret, CronJob) | Ready |
+| [Permissions and network](labs/seguridad/README.md) (RBAC, NetworkPolicy) | Ready |
+| [Autoscaling](labs/autoescalado/README.md) (HPA, PDB, quota) | Ready |
 
 ## Run it
 
@@ -30,6 +33,9 @@ make desplegar LAB=ingress          # HTTPS at https://bitacora.localhost:8443
 make desplegar LAB=colas            # Go consumer with an SQS emulator
 make cola ORDEN="enviar pedido 5"   # send orders; also: estado, devolver
 make probar-colas                   # unit-test the Go consumer (Go 1.27)
+make desplegar LAB=statefulset      # Postgres with a nightly backup
+make desplegar LAB=seguridad        # RBAC and network policies
+make desplegar LAB=autoescalado     # HPA under load
 make probar-alertas                 # unit-test the alert rules, no cluster needed
 make revisar                        # validate workflows, manifests and alert rules
 make ci-local                       # run the GitHub Actions workflow locally with act
