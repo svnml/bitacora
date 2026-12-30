@@ -5,7 +5,8 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | Lab | Status |
 |---|---|
 | [Deployment](labs/deployment/README.md) | Ready |
-| DaemonSet, Observability, Ingress with TLS, CI/CD | Planned |
+| [DaemonSet](labs/daemonset/README.md) | Ready |
+| Observability, Ingress with TLS, CI/CD | Planned |
 
 ## Run it
 
@@ -20,6 +21,7 @@ On a local three-node cluster (Docker, [k3d](https://k3d.io), kubectl):
 ```bash
 make arriba   # create cluster, build image, deploy
 make abrir    # http://localhost:8088
+make desplegar LAB=daemonset   # deploy another lab
 make abajo    # delete the cluster
 ```
 

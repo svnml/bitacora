@@ -4,11 +4,14 @@ import '@fontsource/atkinson-hyperlegible-mono/700.css'
 import { marked } from 'marked'
 import { StrictMode, useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router'
+import { BrowserRouter, Link, NavLink, Route, Routes, useParams } from 'react-router'
 import { Codigo } from './Codigo'
 import { labs, pendientes } from './labs'
-import { Simulador } from './Simulador'
+import { VistaDaemonSet } from './simuladores/VistaDaemonSet'
+import { VistaDeployment } from './simuladores/VistaDeployment'
 import './estilos.css'
+
+const simuladores: Record<string, React.ComponentType> = { deployment: VistaDeployment, daemonset: VistaDaemonSet }
 
 function Inicio() {
   useEffect(() => { document.title = 'Bitácora' }, [])
@@ -35,14 +38,15 @@ function PaginaLab() {
   const guia = useMemo(() => lab && (marked.parse(lab.guia.replace(/^# .*\n/, '')) as string), [lab])
   useEffect(() => { document.title = lab ? `${lab.titulo} | Bitácora` : 'Bitácora' }, [lab])
   if (!lab || guia === undefined) return <NoExiste />
+  const Simulador = simuladores[lab.id]
   return (
     <main>
       <header className="ancho portada">
         <h1>{lab.titulo}</h1>
         <p className="bajada">{lab.resumen}</p>
       </header>
-      {lab.id === 'deployment' && <Simulador />}
-      <Codigo lab={lab} />
+      {Simulador && <Simulador />}
+      <Codigo key={lab.id} lab={lab} />
       <article className="ancho guia" dangerouslySetInnerHTML={{ __html: guia }} />
     </main>
   )
@@ -55,7 +59,7 @@ const NoExiste = () => (
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <nav className="barra"><div className="ancho"><Link to="/"><img src="/bandera.svg" alt="" width="24" height="24" />Bitácora</Link></div></nav>
+      <nav className="barra"><div className="ancho"><Link className="marca" to="/"><img src="/bandera.svg" alt="" width="24" height="24" />Bitácora</Link>{labs.map((l) => <NavLink key={l.id} to={`/labs/${l.id}`}>{l.titulo}</NavLink>)}</div></nav>
       <Routes>
         <Route path="/" element={<Inicio />} />
         <Route path="/labs/:id" element={<PaginaLab />} />

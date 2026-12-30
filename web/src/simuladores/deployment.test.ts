@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { activos, estable, inicial, listos, reducir, type Accion, type Estado } from './simulador'
+import { activos, estable, inicial, listos, reducir, type Accion, type Estado } from './deployment'
 
 /** Avanza comprobando en cada paso los límites de maxSurge 1 y maxUnavailable 0. */
 function correr(e: Estado, pasos = 40, minimo = e.replicas) {

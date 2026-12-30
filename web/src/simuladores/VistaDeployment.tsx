@@ -1,16 +1,10 @@
-import { useEffect, useReducer } from 'react'
-import { Bandera, senales } from './Bandera'
-import { activos, estable, inicial, listos, MAX_REPLICAS, reducir, type Fase } from './simulador'
+import { useCallback, useReducer } from 'react'
+import { BotonPod, Leyenda, Registro, useReloj } from './comun'
+import { activos, estable, inicial, listos, MAX_REPLICAS, reducir } from './deployment'
 
-export function Simulador() {
+export function VistaDeployment() {
   const [e, enviar] = useReducer(reducir, null, inicial)
-  const quieto = estable(e)
-
-  useEffect(() => {
-    if (quieto) return
-    const reloj = setInterval(() => enviar({ tipo: 'paso' }), 1100)
-    return () => clearInterval(reloj)
-  }, [quieto])
+  useReloj(estable(e), useCallback(() => enviar({ tipo: 'paso' }), []))
 
   const conPods = new Set(e.pods.map((p) => p.version))
   const versiones = Array.from({ length: e.ultima }, (_, i) => i + 1)
@@ -49,15 +43,7 @@ export function Simulador() {
                   </p>
                   <ul className="pods">
                     {pods.map((p) => (
-                      <li key={p.id}>
-                        <button className="pod" data-fase={p.fase} disabled={p.fase === 'terminando'}
-                          onClick={() => enviar({ tipo: 'borrar', id: p.id })}
-                          aria-label={`Borrar el pod ${p.id}, estado: ${senales[p.fase].estado}`}>
-                          <Bandera fase={p.fase} />
-                          <span className="pod-id">web-{p.id}</span>
-                          <span>{senales[p.fase].estado}</span>
-                        </button>
-                      </li>
+                      <li key={p.id}><BotonPod nombre={`web-${p.id}`} fase={p.fase} borrar={() => enviar({ tipo: 'borrar', id: p.id })} /></li>
                     ))}
                   </ul>
                 </div>
@@ -68,18 +54,10 @@ export function Simulador() {
             </p>
           </div>
 
-          <div className="registro">
-            <h3>Qué hizo el controlador</h3>
-            <ol aria-live="polite">{e.eventos.map((ev) => <li key={ev.n}>{ev.texto}</li>)}</ol>
-          </div>
+          <Registro eventos={e.eventos} />
         </div>
 
-        <ul className="leyenda">
-          {(Object.keys(senales) as Fase[]).map((f) => (
-            <li key={f}><Bandera fase={f} /><span><strong>{senales[f].estado}</strong><br />Bandera {senales[f].letra}: «{senales[f].significado}»</span></li>
-          ))}
-        </ul>
-        <p className="nota">Es una simulación simplificada en tu navegador; no toca el clúster. Las banderas son las del código marítimo: Kubernetes significa «timonel» en griego.</p>
+        <Leyenda />
       </div>
     </section>
   )

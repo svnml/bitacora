@@ -1,0 +1,134 @@
+# Explicaciones del código. Cada "ruta" apunta a un campo real del manifiesto:
+# la web calcula las líneas sola y una prueba falla si la ruta deja de existir.
+
+- archivo: daemonset.yaml
+  ruta: spec.selector
+  titulo: Qué pods le pertenecen
+  texto: Igual que en un Deployment, los reconoce por etiquetas y no se puede cambiar después. Fíjate en lo que falta alrededor. No existe "replicas", porque la cantidad sale de los nodos.
+  siFalta: Es obligatorio; la API rechaza el manifiesto.
+
+- archivo: daemonset.yaml
+  ruta: spec.updateStrategy
+  titulo: Actualizar un nodo a la vez
+  texto: Primero borra el pod antiguo de un nodo y luego crea el nuevo ahí mismo. Es el orden inverso al del Deployment del otro lab, así que cada nodo pasa unos segundos sin métricas.
+  siFalta: Ya es RollingUpdate con 1. En un clúster de 200 nodos conviene subirlo, por ejemplo a 10 %, o tardará mucho. maxSurge permitiría crear primero el nuevo, pero aquí ambos pedirían el puerto 9100 del nodo.
+
+- archivo: daemonset.yaml
+  ruta: spec.template
+  titulo: El molde de cada pod
+  texto: El controlador crea una copia por nodo y le agrega una regla de afinidad que la ata a ese nodo. Por eso un pod borrado siempre reaparece en el mismo lugar.
+  siFalta: Es obligatorio.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.automountServiceAccountToken
+  titulo: Sin credenciales del clúster
+  texto: node-exporter solo lee el nodo, no la API de Kubernetes. Importa más que en la web, porque este pod ve mucho del host.
+  siFalta: Cada pod recibe un token montado, aunque no lo use.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.priorityClassName
+  titulo: Que no lo desplacen
+  texto: Si el nodo está lleno, el planificador puede expulsar pods de menor prioridad para hacerle espacio. Tiene sentido en un agente del nodo; no lo uses en aplicaciones comunes.
+  siFalta: Prioridad 0. En un nodo lleno, el pod queda en Pending y te quedas sin métricas justo cuando más las necesitas.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.nodeSelector
+  titulo: Solo en nodos Linux
+  texto: Limita los nodos por etiqueta. Con el mismo mecanismo podrías cubrir solo nodos con GPU o solo instancias Spot.
+  siFalta: Va a todos los nodos que admitan el pod. En un clúster mixto intentaría correr también en Windows.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.tolerations
+  titulo: Entrar también al nodo de control
+  texto: Un taint rechaza pods; una toleration permite entrar igual. Sin "key", esta acepta cualquier taint NoSchedule. Kubernetes ya agrega por su cuenta las de nodo no listo, sin conexión o con poca memoria o disco.
+  siFalta: El nodo de control queda sin pod. No hay ningún error; DESIRED simplemente dice 2 en vez de 3.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.hostNetwork
+  titulo: Usar la red del nodo
+  texto: El pod comparte la IP y las interfaces del nodo, así las métricas de red son las del nodo. El costo es que ocupa el puerto 9100 del host y las NetworkPolicy normalmente no se le aplican.
+  siFalta: Verías solo la interfaz del propio pod.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.hostPID
+  titulo: Ver los procesos del nodo
+  texto: Comparte el espacio de procesos del nodo. Es la configuración que recomienda node-exporter para medir el host y no el contenedor.
+  siFalta: Algunas métricas, como las de puntos de montaje, describirían el contenedor en vez del nodo.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.securityContext
+  titulo: Sin root, pese a todo
+  texto: Tiene acceso amplio para leer el nodo, así que se recorta lo demás. Corre como el usuario 65534 (nobody) y solo lee lo que ese usuario puede leer.
+  siFalta: Manda el usuario de la imagen. Un proceso root con el disco del nodo montado puede leer los secretos de todos los pods de ese nodo.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.image
+  titulo: Qué versión corre
+  texto: Etiqueta fija. Aquí una versión mala no se nota en la aplicación; se nota porque un nodo deja de enviar métricas.
+  siFalta: Es obligatoria.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.args
+  titulo: Dónde está el nodo real
+  texto: path.rootfs le dice que el disco del nodo está montado en /host, para que lo mida y quite ese prefijo de las rutas. web.listen-address fija el puerto en que escucha.
+  siFalta: Mediría el sistema de archivos del contenedor. Es un error silencioso, porque las métricas existen pero describen otra cosa.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.ports
+  titulo: Un puerto del nodo, no del pod
+  texto: Con hostNetwork, declarar containerPort también reserva ese puerto en el host. El planificador lo revisa y no pone dos pods que pidan el mismo.
+  siFalta: El planificador no detecta el choque. El pod se asigna igual y el proceso falla al arrancar con "address already in use".
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.resources
+  titulo: Un costo que se multiplica
+  texto: Estos valores se pagan en cada nodo. 24Mi parecen poco, pero en 200 nodos son casi 5 GB reservados. En FinOps, los DaemonSets son un gasto fijo por nodo que favorece usar menos nodos y más grandes.
+  siFalta: El pod sería BestEffort y el planificador creería que el nodo tiene más espacio libre del real.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.readinessProbe
+  titulo: ¿Ya entrega métricas?
+  texto: Además de sacarlo del Service, controla la actualización. El controlador no pasa al siguiente nodo hasta que este pod esté listo.
+  siFalta: Una versión rota podría avanzar por todos los nodos, porque el pod contaría como listo apenas arranca.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.securityContext
+  titulo: Qué puede hacer el contenedor
+  texto: No gana privilegios, no escribe en su disco y no tiene capacidades de Linux. Leer métricas no necesita nada de eso.
+  siFalta: Quedaría con las capacidades por defecto del runtime.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.containers.0.volumeMounts
+  titulo: El disco del nodo, solo lectura
+  texto: readOnly evita que alguien que tome el control del contenedor modifique el nodo a través de este montaje.
+  siFalta: Sin readOnly, comprometer este pod permitiría escribir en el nodo hasta donde alcancen los permisos del usuario.
+
+- archivo: daemonset.yaml
+  ruta: spec.template.spec.volumes
+  titulo: Montar una carpeta del nodo
+  texto: hostPath expone archivos del nodo al pod. Es normal en agentes de monitoreo o de registros, y una señal de alerta en una aplicación común.
+  siFalta: El montaje no tendría a qué apuntar y la API rechazaría el manifiesto.
+
+- archivo: service.yaml
+  ruta: spec.clusterIP
+  titulo: Un Service sin IP propia
+  texto: Con None, el DNS devuelve la IP de cada pod en vez de repartir el tráfico. Prometheus necesita consultar todos los nodos, no uno al azar.
+  siFalta: Tendría una IP única, y cada consulta llegaría a un nodo distinto sin que sepas cuál.
+
+- archivo: service.yaml
+  ruta: spec.selector
+  titulo: Qué pods agrupa
+  texto: Usa la etiqueta de los pods de node-exporter. El lab de Observabilidad partirá desde este Service.
+  siFalta: No habría endpoints.
+
+- archivo: service.yaml
+  ruta: spec.ports
+  titulo: El puerto de métricas
+  texto: El nombre "metrics" es una convención útil, porque permite elegir el puerto por nombre al configurar Prometheus.
+  siFalta: En un Service sin IP se puede omitir, pero pierdes el puerto con nombre en el DNS y en los endpoints.
+
+- archivo: namespace.yaml
+  ruta: metadata.labels
+  titulo: Un namespace con permisos amplios
+  texto: enforce privileged permite usar la red y el disco del nodo. warn restricted mantiene el aviso al aplicar, para recordar que esto es una excepción. Por eso está separado de las aplicaciones.
+  siFalta: Depende del clúster. Si exige "baseline" o "restricted", el DaemonSet se crea pero no aparece ningún pod.

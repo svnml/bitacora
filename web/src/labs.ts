@@ -1,9 +1,4 @@
 import { parse } from 'yaml'
-import anotacionesDeployment from '../../labs/deployment/anotaciones.yaml?raw'
-import guiaDeployment from '../../labs/deployment/README.md?raw'
-import deployment from '../../labs/deployment/manifests/deployment.yaml?raw'
-import namespace from '../../labs/deployment/manifests/namespace.yaml?raw'
-import service from '../../labs/deployment/manifests/service.yaml?raw'
 
 export type Anotacion = { archivo: string; ruta: string; titulo: string; texto: string; siFalta: string }
 
@@ -17,25 +12,35 @@ export type Lab = {
   guia: string
 }
 
+const fuentes = import.meta.glob<string>('../../labs/**/*.{yaml,md}', { query: '?raw', import: 'default', eager: true })
+
+function leer(ruta: string): string {
+  const fuente = fuentes[`../../labs/${ruta}`]
+  if (fuente === undefined) throw new Error(`Falta el archivo labs/${ruta}`)
+  return fuente
+}
+
+/** Arma un lab desde labs/<id>/. Los archivos se muestran en el orden indicado. */
+function armar(id: string, titulo: string, resumen: string, archivos: string[]): Lab {
+  return {
+    id, titulo, resumen,
+    carpeta: `labs/${id}/manifests`,
+    archivos: archivos.map((nombre) => ({ nombre, fuente: leer(`${id}/manifests/${nombre}`) })),
+    anotaciones: parse(leer(`${id}/anotaciones.yaml`)) as Anotacion[],
+    guia: leer(`${id}/README.md`),
+  }
+}
+
 export const labs: Lab[] = [
-  {
-    id: 'deployment',
-    titulo: 'Deployment',
-    resumen:
-      'Mantiene corriendo la cantidad de copias que pediste y cambia de versión sin cortar el servicio.',
-    carpeta: 'labs/deployment/manifests',
-    archivos: [
-      { nombre: 'deployment.yaml', fuente: deployment },
-      { nombre: 'service.yaml', fuente: service },
-      { nombre: 'namespace.yaml', fuente: namespace },
-    ],
-    anotaciones: parse(anotacionesDeployment) as Anotacion[],
-    guia: guiaDeployment,
-  },
+  armar('deployment', 'Deployment',
+    'Mantiene corriendo la cantidad de copias que pediste y cambia de versión sin cortar el servicio.',
+    ['deployment.yaml', 'service.yaml', 'namespace.yaml']),
+  armar('daemonset', 'DaemonSet',
+    'Pone un pod en cada nodo del clúster, también en los que se agreguen después.',
+    ['daemonset.yaml', 'service.yaml', 'namespace.yaml']),
 ]
 
 export const pendientes = [
-  { titulo: 'DaemonSet', resumen: 'Un pod por nodo, con node-exporter.' },
   { titulo: 'Observabilidad', resumen: 'Prometheus, Grafana y una alerta.' },
   { titulo: 'Ingress con TLS', resumen: 'Entrada HTTPS al clúster.' },
   { titulo: 'CI/CD', resumen: 'Pruebas, escaneo e imágenes con GitHub Actions.' },

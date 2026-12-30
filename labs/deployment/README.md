@@ -33,7 +33,7 @@ make abajo    # borra el clúster
 
 Lo que se despliega es esta misma página.
 
-Para publicar un cambio, usa una etiqueta nueva: `make imagen VERSION=1.1.0`, edita `image` en `deployment.yaml` y ejecuta `make desplegar`. Si reutilizas la etiqueta, el manifiesto no cambia y Kubernetes no despliega nada.
+Para publicar un cambio, sube la etiqueta de `image` en `deployment.yaml` y ejecuta `make arriba`, que construye la imagen con esa misma etiqueta. Si reutilizas la etiqueta, el manifiesto no cambia y Kubernetes no despliega nada.
 
 ## Cómo romperlo y diagnosticarlo
 

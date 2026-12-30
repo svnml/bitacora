@@ -31,11 +31,11 @@ it('colorear no pierde texto', () => {
     for (const linea of f.fuente.split('\n')) expect(colorear(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
-it('el Service, las probes y las etiquetas del Deployment calzan entre sí', () => {
-  const leer = (n: string) => parse(labs[0]!.archivos.find((f) => f.nombre === n)!.fuente)
-  const d = leer('deployment.yaml'), s = leer('service.yaml')
-  const etiquetas = d.spec.template.metadata.labels
-  expect(etiquetas).toMatchObject(s.spec.selector)
-  expect(etiquetas).toMatchObject(d.spec.selector.matchLabels)
-  expect(d.spec.template.spec.containers[0].ports.map((p: { name: string }) => p.name)).toContain(s.spec.ports[0].targetPort)
+it.each(labs)('en $id, el Service y las etiquetas calzan con los pods', (lab) => {
+  const objetos = lab.archivos.map((f) => parse(f.fuente))
+  const carga = objetos.find((o) => o.spec?.template), servicio = objetos.find((o) => o.kind === 'Service')
+  const etiquetas = carga.spec.template.metadata.labels
+  expect(etiquetas).toMatchObject(servicio.spec.selector)
+  expect(etiquetas).toMatchObject(carga.spec.selector.matchLabels)
+  expect(carga.spec.template.spec.containers[0].ports.map((p: { name: string }) => p.name)).toContain(servicio.spec.ports[0].targetPort)
 })

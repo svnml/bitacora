@@ -1,8 +1,9 @@
+import type { Evento, Fase } from './comun'
+
 /**
  * Versión reducida del controlador de Deployments, con maxSurge 1 y maxUnavailable 0.
  * Cada "paso" equivale a una vuelta del ciclo de reconciliación.
  */
-export type Fase = 'iniciando' | 'lista' | 'fallando' | 'terminando'
 export type Pod = { id: string; version: number; fase: Fase; pasos: number }
 export type Estado = {
   replicas: number
@@ -12,7 +13,7 @@ export type Estado = {
   rotas: number[]
   pods: Pod[]
   creados: number
-  eventos: { n: number; texto: string }[]
+  eventos: Evento[]
 }
 export type Accion =
   | { tipo: 'paso' }
