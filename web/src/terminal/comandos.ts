@@ -18,6 +18,7 @@ import * as SS from '../simuladores/statefulset'
 import * as SG from '../simuladores/seguridad'
 import * as A from '../simuladores/autoescalado'
 import * as G from '../simuladores/gitops'
+import * as DG from '../simuladores/diagnostico'
 import type { Mando } from '../simuladores/mando'
 import type { Fase } from '../simuladores/comun'
 
@@ -36,6 +37,7 @@ export type Contexto = {
   seguridad: { e: SG.Estado; enviar: (a: SG.Accion) => void }
   autoescalado: { e: A.Estado; enviar: (a: A.Accion) => void }
   gitops: { e: G.Estado; enviar: (a: G.Accion) => void }
+  diagnostico: { e: DG.Estado; enviar: (a: DG.Accion) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -66,6 +68,7 @@ const AYUDA = [
   'probar panel api    prueba un acceso (en Permisos y red)',
   'carga 3             cambia la carga (en Autoescalado)',
   'commit version      sube un cambio (en GitOps); también: revertir, sincronizar',
+  'caso                abre otro caso (en Diagnóstico); también: pista, responder 2',
   'correr main         ejecuta el pipeline (en CI/CD); también: correr pr',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
@@ -107,11 +110,12 @@ function mandoDe(c: Contexto) {
     case 'seguridad': return unir(SG.mando, c.seguridad)
     case 'autoescalado': return unir(A.mando, c.autoescalado)
     case 'gitops': return unir(G.mando, c.gitops)
+    case 'diagnostico': return unir(DG.mando, c.diagnostico)
     default: return null
   }
 }
 /** Órdenes que solo existen en un lab, para decir dónde usarlas. */
-const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado', commit: 'gitops', revertir: 'gitops', sincronizar: 'gitops' }
+const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado', commit: 'gitops', revertir: 'gitops', sincronizar: 'gitops', caso: 'diagnostico', pista: 'diagnostico', responder: 'diagnostico' }
 
 function curl(args: string[], c: Contexto): string[] {
   if (c.lab?.id !== 'ingress') return ['curl es del lab de Ingress: cd ingress/simulador']
@@ -386,7 +390,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas

@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: codigo
+  namespace: cafeteria
+data:
+  index.html: |
+    ok
+  # web: le pide el menú a la pieza siguiente y anota en los logs lo que falle.
+  carta.sh: |
+    #!/bin/sh
+    if r=$(wget -T 3 -qO- "$MENU_URL" 2>&1); then
+      printf 'Content-Type: text/plain\r\n\r\n%s\n' "$r"
+    else
+      echo "ERROR al pedir $MENU_URL: $r" >&2
+      printf 'Status: 502 Bad Gateway\r\n\r\nNo pude armar la carta\n'
+    fi
+  # menu: suma una visita en el almacén y responde el café de la semana.
+  menu.sh: |
+    #!/bin/sh
+    r=$(printf 'AUTH %s\r\nINCR visitas\r\nQUIT\r\n' "$CLAVE" | nc -w 3 almacen 6379 2>&1 | tr -d '\r')
+    n=$(echo "$r" | sed -n 's/^:\([0-9]*\)$/\1/p')
+    if [ -n "$n" ]; then
+      printf 'Content-Type: text/plain\r\n\r\nCafé de la semana: %s. Visita %s\n' "$CAFE" "$n"
+    else
+      echo "ERROR al hablar con almacen:6379: $(echo "$r" | head -1)" >&2
+      printf 'Status: 503 Service Unavailable\r\n\r\nSin almacén\n'
+    fi

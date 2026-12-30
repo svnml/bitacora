@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web
+  namespace: cafeteria
+data:
+  menu-url: http://menu.cafeteria/cgi-bin/menu
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: menu
+  namespace: cafeteria
+data:
+  cafe: Huila, tueste medio

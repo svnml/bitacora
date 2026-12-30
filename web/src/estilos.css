@@ -225,6 +225,18 @@ button:disabled { cursor: default; color: var(--tenue); }
 .medidas dd { margin: 0; }
 .medidas .grafico { display: block; height: 3.4rem; border-bottom: 2px dashed var(--apagado); }
 .marca { stroke: var(--brillo); stroke-width: 2; vector-effect: non-scaling-stroke; }
+/* Los casos no caben en una pantalla baja sin desplazar: solo se desplaza la salida. */
+.consultas { margin: 0.5rem 0; }
+.consulta { display: flex; align-items: center; gap: 0.5rem; }
+.caso { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.2rem; }
+.salida { margin: 0; height: clamp(12rem, calc(100dvh - 23rem), 30rem); overflow: auto; border: 2px solid var(--tenue); padding: 0.3rem 0.6rem; color: var(--brillo); line-height: 1.05; font-size: 0.9rem; scrollbar-color: var(--tenue) transparent; }
+.veredicto-titulo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem 1rem; }
+.veredicto h2 { margin: 0; font-size: 1.15rem; }
+.veredicto p { margin: 0.4rem 0; }
+.causas { list-style: decimal; margin: 0.2rem 0 0.4rem; padding-left: 1.5rem; }
+.causas button { vertical-align: top; border: 0; padding: 0.15rem 0; text-align: left; line-height: 1.05; text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.causas button:disabled { color: var(--tenue); text-decoration: line-through; }
+.pista { color: var(--brillo); }
 .comparar { border-collapse: collapse; width: 100%; }
 .comparar :is(th, td) { text-align: left; font-weight: inherit; padding: 0.3rem 0.6rem 0.3rem 0.4rem; border-bottom: 2px dashed var(--apagado); }
 .comparar thead th { color: var(--brillo); }
@@ -330,7 +342,9 @@ button:disabled { cursor: default; color: var(--tenue); }
   .letra { font-size: 0; gap: 0.3rem; }
   .letra button { font-size: 1rem; }
   .pagina { padding: 0.5rem 0.3rem 0.8rem; }
-  .sim-tablero, .indice li > a, .indice li.pendiente { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
+  .consulta { flex-wrap: wrap; }
+  .consultas .opciones { flex-wrap: wrap; }
+  .caso, .sim-tablero, .indice li > a, .indice li.pendiente { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .indice li > a, .indice li.pendiente { gap: 0; }
   .codigo { grid-template-columns: minmax(0, 1fr); }
   .objetivos li { grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.2rem 0.6rem; }

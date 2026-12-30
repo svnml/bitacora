@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: almacen
+  namespace: cafeteria
+  labels:
+    app.kubernetes.io/name: almacen
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: almacen
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: almacen
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 1
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: almacen
+          image: valkey/valkey:9.2.2-alpine
+          args: [--save, "", --appendonly, "no", --requirepass, $(CLAVE)]
+          env:
+            - name: CLAVE
+              valueFrom:
+                secretKeyRef:
+                  name: almacen
+                  key: clave
+          ports:
+            - name: valkey
+              containerPort: 6379
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+          readinessProbe:
+            tcpSocket:
+              port: 6379
+            periodSeconds: 3
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: almacen
+  namespace: cafeteria
+  labels:
+    app.kubernetes.io/name: almacen
+spec:
+  selector:
+    app.kubernetes.io/name: almacen
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: valkey

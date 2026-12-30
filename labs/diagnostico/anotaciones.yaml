@@ -1,0 +1,115 @@
+# Explicaciones de los manifiestos. "ruta" apunta a un campo del YAML; la web calcula las líneas.
+
+- archivo: web.yaml
+  ruta: "Deployment/spec.replicas"
+  titulo: "Dos copias"
+  texto: "Si una falla, la otra atiende. Al diagnosticar, mira si fallan ambas; si falla una sola, el problema puede ser su nodo."
+  siFalta: "Es 1."
+
+- archivo: web.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.env.0"
+  titulo: "De dónde sale la dirección"
+  texto: "La lee del ConfigMap al arrancar. Si cambias el ConfigMap, el pod sigue con el valor antiguo hasta que lo reinicies."
+  siFalta: "web no sabría a quién llamar."
+
+- archivo: web.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.readinessProbe"
+  titulo: "¿Puede atender?"
+  texto: "Si falla, el pod sale del Service, pero sigue corriendo. Se ve como 0/1 en READY."
+  siFalta: "Recibe tráfico apenas arranca, aunque no esté preparado."
+
+- archivo: web.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.livenessProbe"
+  titulo: "¿Hay que reiniciarlo?"
+  texto: "Si falla dos veces seguidas, Kubernetes reinicia el contenedor. Se ve en RESTARTS. No revisa a menu a propósito; si lo hiciera, una caída de menu reiniciaría también a web."
+  siFalta: "Un programa colgado se queda colgado."
+
+- archivo: web.yaml
+  ruta: "Service/spec.selector"
+  titulo: "Cómo encuentra a sus pods"
+  texto: "Busca esta etiqueta. Quien calce y esté listo aparece en los endpointslices."
+  siFalta: "El Service queda sin destinos."
+
+- archivo: web.yaml
+  ruta: "Service/spec.ports.0"
+  titulo: "La puerta y el destino"
+  texto: "Recibe en el 80 y envía al puerto que el contenedor llamó \"http\". Con el nombre, el número se cambia en un solo lugar."
+  siFalta: "port es obligatorio. Sin targetPort, usa el mismo número que port."
+
+- archivo: menu.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.env.0"
+  titulo: "Un valor de configuración"
+  texto: "Pide la clave \"cafe\" del ConfigMap menu. El nombre tiene que calzar exacto."
+  siFalta: "Si la clave no existe, el contenedor no se crea."
+
+- archivo: menu.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.env.1"
+  titulo: "La contraseña"
+  texto: "Sale de un Secret que \"make\" inventa al desplegar. Nunca pasa por Git."
+  siFalta: "El almacén rechazaría la conexión."
+
+- archivo: menu.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.resources"
+  titulo: "Lo que reserva y su tope"
+  texto: "requests decide en qué nodo cabe; limits, cuándo lo frenan o lo matan. 5m de CPU son 5 milésimas de un núcleo."
+  siFalta: "El namespace tiene cuota de memoria, así que sin límite la API rechaza el pod."
+
+- archivo: menu.yaml
+  ruta: "Service/spec.selector"
+  titulo: "El eslabón del medio"
+  texto: "web llega a menu a través de este Service. Si algo se corta entre los dos, es uno de los primeros lugares donde mirar."
+  siFalta: "El Service queda sin destinos."
+
+- archivo: almacen.yaml
+  ruta: "Deployment/spec.strategy"
+  titulo: "Primero apaga, después enciende"
+  texto: "Evita dos almacenes a la vez con contadores distintos. El costo es un corte breve en cada cambio."
+  siFalta: "Es RollingUpdate, que crea el nuevo antes de quitar el antiguo."
+
+- archivo: almacen.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.args"
+  titulo: "Con contraseña y sin disco"
+  texto: "Valkey guarda las visitas solo en memoria. El contador vuelve a cero si el pod se reinicia. Pasar la clave como argumento es cómodo para el lab, pero queda a la vista en la lista de procesos; en producción iría en un archivo de configuración."
+  siFalta: "Cualquiera que llegue por la red podría leer y escribir."
+
+- archivo: almacen.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.resources.limits"
+  titulo: "El tope de memoria"
+  texto: "Si lo supera, el kernel mata el proceso. Se ve como OOMKilled, con código 137."
+  siFalta: "La cuota rechazaría el pod."
+
+- archivo: almacen.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.readinessProbe"
+  titulo: "Revisar el puerto"
+  texto: "Basta con que acepte conexiones. Debe mirar el mismo puerto en que escucha."
+  siFalta: "Recibiría pedidos antes de estar listo."
+
+- archivo: red.yaml
+  ruta: "NetworkPolicy/spec"
+  titulo: "Todo cerrado"
+  texto: "Se aplica a todos los pods y no permite nada. Las otras políticas abren solo lo necesario."
+  siFalta: "Sin ninguna política, todos hablan con todos."
+
+- archivo: config.yaml
+  ruta: "ConfigMap/data"
+  titulo: "La dirección de menu"
+  texto: "El nombre es servicio.namespace. Dentro del mismo namespace bastaría con \"menu\"."
+  siFalta: "web no arranca, porque pide esta clave."
+
+- archivo: cuota.yaml
+  ruta: "spec.hard"
+  titulo: "El tope del namespace"
+  texto: "Suma los límites de memoria de todos los pods. Lo que se pase no se crea, y el error queda en los eventos del ReplicaSet."
+  siFalta: "Un solo equipo podría ocupar todo el clúster."
+
+- archivo: codigo.yaml
+  ruta: "data"
+  titulo: "Los dos programas"
+  texto: "web y menu son scripts cortos. Lo importante para el lab es que anotan en los logs a quién llamaron y qué respondió. Un \"error 502\" sin más no ayuda a nadie."
+  siFalta: "No habría página que servir."
+
+- archivo: cliente.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.command"
+  titulo: "Un pod para probar"
+  texto: "No hace nada; sirve para entrar y pedir la carta desde adentro, con las mismas reglas de red que un cliente."
+  siFalta: "Tendrías que probar desde uno de los pods que investigas."

@@ -6,3 +6,4 @@ kubeconfig*
 .herramientas/
 imagen.tar.gz
 /tienda/
+/.caso.json

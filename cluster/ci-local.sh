@@ -3,6 +3,15 @@
 # Trabaja sobre una copia del repo: "npm ci" no toca los node_modules que estás usando.
 # El trabajo "publicar" solo corre al subir a main, así que aquí nunca se publica.
 set -euo pipefail
+
+# Con menos memoria, Docker empieza a reiniciar los pods de los labs.
+libre=$(docker run --rm busybox:1.38.0 free -m | awk '/^Mem:/ {print $NF}')
+if [ "$libre" -lt 1400 ]; then
+  echo "Docker tiene $libre MB libres y el CI necesita 1400. Apaga algún lab que no estés usando, por ejemplo:"
+  echo "  kubectl -n observabilidad scale deployment --all --replicas=0"
+  echo "Para volver a encenderlo: make desplegar LAB=observabilidad"
+  exit 1
+fi
 cd "$(dirname "$0")/.."
 
 ACT_VERSION=v0.2.99

@@ -17,6 +17,8 @@ import * as SS from './simuladores/statefulset'
 import * as SG from './simuladores/seguridad'
 import * as A from './simuladores/autoescalado'
 import * as G from './simuladores/gitops'
+import * as DG from './simuladores/diagnostico'
+import { VistaDiagnostico } from './simuladores/VistaDiagnostico'
 import { VistaGitops } from './simuladores/VistaGitops'
 import { VistaStatefulSet } from './simuladores/VistaStatefulSet'
 import { VistaSeguridad } from './simuladores/VistaSeguridad'
@@ -139,6 +141,7 @@ function App() {
   useReloj(lab?.id !== 'autoescalado' || seccion?.id !== 'simulador', useCallback(() => enviarA({ tipo: 'paso' }), []))
   const [gitops, enviarG] = useReducer(G.reducir, null, G.inicial)
   useReloj(G.quieto(gitops) || lab?.id !== 'gitops' || seccion?.id !== 'simulador', useCallback(() => enviarG({ tipo: 'paso' }), []))
+  const [diagnostico, enviarDG] = useReducer(DG.reducir, undefined, () => DG.inicial())
   // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
   useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
@@ -183,6 +186,7 @@ function App() {
                 : lab.id === 'seguridad' ? <VistaSeguridad e={sg} enviar={enviarSG} />
                 : lab.id === 'autoescalado' ? <VistaAutoescalado e={auto} enviar={enviarA} />
                 : lab.id === 'gitops' ? <VistaGitops e={gitops} enviar={enviarG} />
+                : lab.id === 'diagnostico' ? <VistaDiagnostico e={diagnostico} enviar={enviarDG} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
@@ -205,6 +209,7 @@ function App() {
           seguridad: { e: sg, enviar: enviarSG },
           autoescalado: { e: auto, enviar: enviarA },
           gitops: { e: gitops, enviar: enviarG },
+          diagnostico: { e: diagnostico, enviar: enviarDG },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

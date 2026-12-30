@@ -23,12 +23,14 @@ NS_autoescalado    := escala
 CARGA_autoescalado := deployment/calculadora
 NS_gitops    := gitops
 CARGA_gitops := deployment/git
+NS_diagnostico    := cafeteria
+CARGA_diagnostico := deployment/almacen deployment/menu deployment/web deployment/cliente
 NS    := $(NS_$(LAB))
 CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -84,6 +86,24 @@ requisitos-gitops:
 	@for c in deployment/argocd-redis deployment/argocd-repo-server deployment/argocd-server statefulset/argocd-application-controller; do \
 	  $(KUBECTL) -n argocd rollout status $$c --timeout=180s || exit 1; done
 
+requisitos-diagnostico:
+	@node cluster/caso.mjs restaurar
+
+caso: ## Rompe la cafetería sin decir cómo; CUANTOS=2 mezcla dos fallas
+	@node cluster/caso.mjs nuevo "$(or $(CUANTOS),1)" "$(CASO)"
+
+pista: ## Muestra la siguiente pista del caso abierto
+	@node cluster/caso.mjs pista || true
+
+comprobar: ## Dice si el caso quedó resuelto
+	@node cluster/caso.mjs comprobar || true
+
+rendirse: ## Muestra la causa y el arreglo del caso
+	@node cluster/caso.mjs rendirse || true
+
+probar-casos:
+	node cluster/grabar-casos.mjs $(CASO)
+
 clave-argocd: ## Muestra la clave inicial del usuario admin de Argo CD
 	@$(KUBECTL) -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
 
@@ -93,8 +113,8 @@ requisitos-statefulset:
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset gitops,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado o gitops."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops diagnostico,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops o diagnostico."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	else $(KUBECTL) apply -f labs/$(LAB)/manifests/namespace.yaml && $(KUBECTL) apply -f labs/$(LAB)/manifests/; fi
 	@for c in $(CARGA); do $(KUBECTL) -n $(NS) rollout status $$c --timeout=120s || exit 1; done

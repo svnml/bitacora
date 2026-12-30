@@ -1,0 +1,546 @@
+[
+  {
+    "id": "selector",
+    "objeto": "service-menu",
+    "sintoma": "La carta dejó de cargar tras ordenar las etiquetas del proyecto. El equipo jura que todos los pods están sanos.",
+    "pistas": [
+      "Los pods están bien, así que busca entre ellos. ¿Qué dice el log de web?",
+      "Un Service sin pods detrás rechaza todo. Mira los endpointslices.",
+      "Compara el selector del Service menu con las etiquetas de sus pods."
+    ],
+    "causa": "El Service menu busca una etiqueta que ningún pod tiene",
+    "explicacion": "El Service existe y tiene IP, pero su lista de destinos está vacía. Kubernetes no avisa: un selector que no encuentra nada es válido.",
+    "confunde": [
+      "puerto",
+      "red",
+      "listo"
+    ],
+    "romper": [
+      [
+        "patch",
+        "service",
+        "menu",
+        "--type",
+        "strategic",
+        "-p",
+        "{\"spec\": {\"selector\": {\"app.kubernetes.io/name\": \"carta\"}}}"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "service",
+        "menu",
+        "--type",
+        "strategic",
+        "-p",
+        "{\"spec\": {\"selector\": {\"app.kubernetes.io/name\": \"menu\"}}}"
+      ]
+    ]
+  },
+  {
+    "id": "puerto",
+    "objeto": "service-menu",
+    "sintoma": "La carta no carga. Alguien \"solo tocó la red del menú\" esta mañana.",
+    "pistas": [
+      "Los pods están sanos y el nombre se resuelve. Algo rechaza la conexión.",
+      "El Service menu sí tiene destinos. Fíjate a qué puerto los manda.",
+      "Compara el targetPort del Service menu con el puerto en que escucha el contenedor."
+    ],
+    "causa": "El Service menu envía a un puerto donde nadie escucha",
+    "explicacion": "Hay destinos, pero con el puerto 8081 y el programa escucha en el 8080. Por eso conviene usar el nombre del puerto en targetPort.",
+    "confunde": [
+      "selector",
+      "red",
+      "listo"
+    ],
+    "romper": [
+      [
+        "patch",
+        "service",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/ports/0/targetPort\", \"value\": 8081}]"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "service",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/ports/0/targetPort\", \"value\": \"http\"}]"
+      ]
+    ]
+  },
+  {
+    "id": "configuracion",
+    "objeto": "menu",
+    "sintoma": "La carta no carga desde que se publicó el café nuevo.",
+    "pistas": [
+      "Empieza por los pods: hay uno que ni siquiera arrancó.",
+      "No hay logs porque el programa nunca corrió. La razón está en describe, al final.",
+      "Compara la clave que pide el Deployment menu con las que tiene el ConfigMap menu."
+    ],
+    "causa": "El Deployment menu pide una clave que no existe en el ConfigMap",
+    "explicacion": "Kubernetes no puede armar las variables del contenedor, así que no lo crea. Se corrige el nombre en uno de los dos lados.",
+    "confunde": [
+      "cuota",
+      "cpu",
+      "clave"
+    ],
+    "romper": [
+      [
+        "scale",
+        "deployment",
+        "menu",
+        "--replicas=0"
+      ],
+      [
+        "patch",
+        "deployment",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/env/0/valueFrom/configMapKeyRef/key\", \"value\": \"cafe-semana\"}]"
+      ],
+      [
+        "scale",
+        "deployment",
+        "menu",
+        "--replicas=2"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "deployment",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/env/0/valueFrom/configMapKeyRef/key\", \"value\": \"cafe\"}]"
+      ]
+    ]
+  },
+  {
+    "id": "memoria",
+    "objeto": "almacen",
+    "sintoma": "La carta no carga desde que se recortaron gastos.",
+    "pistas": [
+      "Hay un pod que se reinicia una y otra vez.",
+      "Sus logs no muestran un error propio: lo matan desde afuera. Mira Last State en describe.",
+      "OOMKilled significa que pasó su límite de memoria. Mira los límites de almacen."
+    ],
+    "causa": "El almacén supera su límite de memoria y lo matan",
+    "explicacion": "El kernel termina el proceso con la señal 9, por eso el código es 137 y no deja mensaje. Hay que darle un límite acorde a lo que usa.",
+    "confunde": [
+      "listo",
+      "vida",
+      "cuota"
+    ],
+    "romper": [
+      [
+        "patch",
+        "deployment",
+        "almacen",
+        "--type",
+        "strategic",
+        "-p",
+        "{\"spec\": {\"template\": {\"spec\": {\"containers\": [{\"name\": \"almacen\", \"resources\": {\"requests\": {\"memory\": \"2Mi\"}, \"limits\": {\"memory\": \"2Mi\"}}}]}}}}"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "deployment",
+        "almacen",
+        "--type",
+        "strategic",
+        "-p",
+        "{\"spec\": {\"template\": {\"spec\": {\"containers\": [{\"name\": \"almacen\", \"resources\": {\"requests\": {\"memory\": \"16Mi\"}, \"limits\": {\"memory\": \"32Mi\"}}}]}}}}"
+      ]
+    ]
+  },
+  {
+    "id": "red",
+    "objeto": "red",
+    "sintoma": "La carta no carga tras una revisión de seguridad. No se publicó código.",
+    "pistas": [
+      "Los pods están sanos y los Services tienen los destinos y puertos correctos.",
+      "Si todo calza y aun así rechaza, algo filtra en el medio.",
+      "Mira a quién deja entrar la NetworkPolicy menu."
+    ],
+    "causa": "La NetworkPolicy de menu deja entrar a un pod que no existe",
+    "explicacion": "La política admite la etiqueta \"frontend\", y web no la tiene. Kubernetes no revisa si alguien calza con la regla. En este clúster el bloqueo se ve como \"Connection refused\"; en otros, como una espera hasta agotar el tiempo.",
+    "confunde": [
+      "selector",
+      "puerto",
+      "dns"
+    ],
+    "romper": [
+      [
+        "patch",
+        "networkpolicy",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/ingress/0/from/0/podSelector/matchLabels\", \"value\": {\"app.kubernetes.io/name\": \"frontend\"}}]"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "networkpolicy",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/ingress/0/from/0/podSelector/matchLabels\", \"value\": {\"app.kubernetes.io/name\": \"web\"}}]"
+      ]
+    ]
+  },
+  {
+    "id": "listo",
+    "objeto": "almacen",
+    "sintoma": "La carta no carga desde que mejoraron las revisiones de salud.",
+    "pistas": [
+      "Un pod está Running, pero mira la columna READY.",
+      "Sin estar listo, el Service no le envía nada. Los eventos dicen por qué.",
+      "Compara el puerto de la readinessProbe de almacen con el que escucha."
+    ],
+    "causa": "La readinessProbe del almacén mira el puerto equivocado",
+    "explicacion": "El programa funciona, pero Kubernetes cree que no está listo y lo saca del Service. No lo reinicia: eso lo haría la livenessProbe.",
+    "confunde": [
+      "vida",
+      "selector",
+      "memoria"
+    ],
+    "romper": [
+      [
+        "patch",
+        "deployment",
+        "almacen",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/readinessProbe/tcpSocket/port\", \"value\": 6380}]"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "deployment",
+        "almacen",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/readinessProbe/tcpSocket/port\", \"value\": 6379}]"
+      ]
+    ]
+  },
+  {
+    "id": "cuota",
+    "objeto": "cuota",
+    "sintoma": "La carta no carga tras un mantenimiento. El Deployment existe, y nadie lo borró.",
+    "pistas": [
+      "Cuenta los pods: falta una pieza entera.",
+      "No hay pod al que hacerle describe. La razón está un nivel más arriba, en los eventos del ReplicaSet.",
+      "El namespace tiene un tope de memoria. Mira la cuota."
+    ],
+    "causa": "La cuota del namespace no deja crear los pods de menu",
+    "explicacion": "El ReplicaSet lo intenta y la API lo rechaza, así que no hay pod que revisar. Tras subir la cuota puede tardar en reintentar; \"kubectl rollout restart\" lo apura.",
+    "confunde": [
+      "cpu",
+      "configuracion",
+      "memoria"
+    ],
+    "romper": [
+      [
+        "scale",
+        "deployment",
+        "menu",
+        "--replicas=0"
+      ],
+      [
+        "patch",
+        "resourcequota",
+        "cafeteria",
+        "--type",
+        "merge",
+        "-p",
+        "{\"spec\": {\"hard\": {\"limits.memory\": \"80Mi\"}}}"
+      ],
+      [
+        "scale",
+        "deployment",
+        "menu",
+        "--replicas=2"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "resourcequota",
+        "cafeteria",
+        "--type",
+        "merge",
+        "-p",
+        "{\"spec\": {\"hard\": {\"limits.memory\": \"256Mi\"}}}"
+      ],
+      [
+        "rollout",
+        "restart",
+        "deployment/menu"
+      ]
+    ]
+  },
+  {
+    "id": "clave",
+    "objeto": "almacen",
+    "sintoma": "La carta no carga desde que se cambió la contraseña del almacén, como cada trimestre.",
+    "pistas": [
+      "Todos los pods están sanos. Lee los logs siguiendo el camino: web, luego menu.",
+      "menu llega al almacén, pero lo rechazan: no usan la misma contraseña.",
+      "Las variables de un Secret se leen al arrancar. ¿Quién no se reinició desde el cambio?"
+    ],
+    "causa": "El almacén sigue usando la contraseña antigua",
+    "explicacion": "El Secret cambió y menu se reinició, pero almacen arrancó antes y conserva la anterior. Se arregla reiniciándolo.",
+    "confunde": [
+      "configuracion",
+      "red",
+      "url"
+    ],
+    "romper": [
+      [
+        "patch",
+        "secret",
+        "almacen",
+        "--type",
+        "merge",
+        "-p",
+        "{\"stringData\":{\"clave\":\"@azar\"}}"
+      ],
+      [
+        "rollout",
+        "restart",
+        "deployment/menu"
+      ],
+      [
+        "rollout",
+        "status",
+        "deployment/menu",
+        "--timeout=60s"
+      ]
+    ],
+    "arreglo": [
+      [
+        "rollout",
+        "restart",
+        "deployment/almacen"
+      ]
+    ]
+  },
+  {
+    "id": "cpu",
+    "objeto": "menu",
+    "sintoma": "La carta no carga. Ayer se pidió \"un poco más de CPU\" para el menú.",
+    "pistas": [
+      "Hay pods que no llegaron a ningún nodo.",
+      "Pending lo explica el planificador: mira los eventos del pod menu.",
+      "Mira cuánta CPU pide menu. ¿Es 100 o 100m?"
+    ],
+    "causa": "menu pide más CPU de la que tiene cualquier nodo",
+    "explicacion": "Pide 100 núcleos en lugar de 100m, que es una décima de uno. El planificador reserva según requests, aunque el pod no los use.",
+    "confunde": [
+      "cuota",
+      "configuracion",
+      "memoria"
+    ],
+    "romper": [
+      [
+        "scale",
+        "deployment",
+        "menu",
+        "--replicas=0"
+      ],
+      [
+        "patch",
+        "deployment",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/resources/requests/cpu\", \"value\": \"100\"}]"
+      ],
+      [
+        "scale",
+        "deployment",
+        "menu",
+        "--replicas=2"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "deployment",
+        "menu",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/resources/requests/cpu\", \"value\": \"100m\"}]"
+      ]
+    ]
+  },
+  {
+    "id": "vida",
+    "objeto": "web",
+    "sintoma": "La carta va y viene: a veces carga y a veces no.",
+    "pistas": [
+      "Fíjate en la columna RESTARTS.",
+      "El programa no falla: Kubernetes lo reinicia. Los eventos dicen qué revisión no pasa.",
+      "Mira la ruta de la livenessProbe de web. ¿Existe esa página?"
+    ],
+    "causa": "La livenessProbe de web pide una página que no existe",
+    "explicacion": "Recibe un 404, lo toma por un programa colgado y lo reinicia sin parar. Una livenessProbe mal puesta provoca la caída que debía evitar.",
+    "confunde": [
+      "memoria",
+      "listo",
+      "url"
+    ],
+    "romper": [
+      [
+        "scale",
+        "deployment",
+        "web",
+        "--replicas=0"
+      ],
+      [
+        "patch",
+        "deployment",
+        "web",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/livenessProbe/httpGet/path\", \"value\": \"/salud\"}]"
+      ],
+      [
+        "scale",
+        "deployment",
+        "web",
+        "--replicas=2"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "deployment",
+        "web",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/template/spec/containers/0/livenessProbe/httpGet/path\", \"value\": \"/\"}]"
+      ]
+    ]
+  },
+  {
+    "id": "dns",
+    "objeto": "red",
+    "sintoma": "La carta no carga desde que se ajustaron las reglas de salida.",
+    "pistas": [
+      "Los pods están sanos. Lee bien el error en los logs de web.",
+      "\"bad address\" es que no pudo traducir el nombre. ¿Falla uno, o fallan todos?",
+      "Fallan todos: mira si la NetworkPolicy salida permite el puerto del DNS."
+    ],
+    "causa": "La NetworkPolicy de salida bloquea el DNS",
+    "explicacion": "Permite el puerto 5353, y el DNS usa el 53. Sin DNS ningún pod encuentra a otro por su nombre, aunque la red entre ellos esté abierta.",
+    "confunde": [
+      "url",
+      "red",
+      "puerto"
+    ],
+    "romper": [
+      [
+        "patch",
+        "networkpolicy",
+        "salida",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/egress/1/ports\", \"value\": [{\"port\": 5353, \"protocol\": \"UDP\"}, {\"port\": 5353, \"protocol\": \"TCP\"}]}]"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "networkpolicy",
+        "salida",
+        "--type",
+        "json",
+        "-p",
+        "[{\"op\": \"replace\", \"path\": \"/spec/egress/1/ports\", \"value\": [{\"port\": 53, \"protocol\": \"UDP\"}, {\"port\": 53, \"protocol\": \"TCP\"}]}]"
+      ]
+    ]
+  },
+  {
+    "id": "url",
+    "objeto": "web",
+    "sintoma": "La carta no carga desde que se copió la configuración de otro ambiente.",
+    "pistas": [
+      "Los pods están sanos. Lee bien el error en los logs de web.",
+      "\"bad address\" es que no pudo traducir el nombre. ¿Falla uno, o fallan todos?",
+      "Falla uno solo: mira a qué namespace apunta menu-url en el ConfigMap web."
+    ],
+    "causa": "web busca a menu en un namespace que no existe",
+    "explicacion": "El nombre es servicio.namespace, y quedó \"produccion\". Tras corregir el ConfigMap hay que reiniciar web, porque las variables se leen al arrancar.",
+    "confunde": [
+      "dns",
+      "red",
+      "selector"
+    ],
+    "romper": [
+      [
+        "patch",
+        "configmap",
+        "web",
+        "--type",
+        "merge",
+        "-p",
+        "{\"data\": {\"menu-url\": \"http://menu.produccion/cgi-bin/menu\"}}"
+      ],
+      [
+        "rollout",
+        "restart",
+        "deployment/web"
+      ],
+      [
+        "rollout",
+        "status",
+        "deployment/web",
+        "--timeout=60s"
+      ]
+    ],
+    "arreglo": [
+      [
+        "patch",
+        "configmap",
+        "web",
+        "--type",
+        "merge",
+        "-p",
+        "{\"data\": {\"menu-url\": \"http://menu.cafeteria/cgi-bin/menu\"}}"
+      ],
+      [
+        "rollout",
+        "restart",
+        "deployment/web"
+      ]
+    ]
+  }
+]

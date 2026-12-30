@@ -8,6 +8,7 @@ import * as C from '../simuladores/cicd'
 import * as Q from '../simuladores/colas'
 import * as SS from '../simuladores/statefulset'
 import * as SG from '../simuladores/seguridad'
+import * as DG from '../simuladores/diagnostico'
 import * as G from '../simuladores/gitops'
 import * as A from '../simuladores/autoescalado'
 import { completar, ejecutar, type Contexto } from './comandos'
@@ -17,7 +18,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -73,7 +74,7 @@ it('completa con Tab', () => {
   expect(completar('exp', c)).toEqual({ linea: 'explica ', opciones: [] })
   expect(completar('cd da', c).linea).toBe('cd daemonset ')
   expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
-  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'correr', 'caer', 'carga', 'commit', 'crt'])
+  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'correr', 'caer', 'carga', 'commit', 'caso', 'crt'])
   expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
 })
 
@@ -178,4 +179,19 @@ it('en gitops sube cambios y se salta Git', () => {
   ejecutar('kubectl scale deployment tienda --replicas=5', c); expect(c.gitops.enviar).toHaveBeenLastCalledWith({ tipo: 'escalar', replicas: 5 })
   ejecutar('quitar selfHeal', c); expect(c.gitops.enviar).toHaveBeenLastCalledWith({ tipo: 'opcion', id: 'selfHeal', activa: false })
   expect(ejecutar('estado', c)[0]).toContain('Synced')
+})
+
+it('en diagnóstico consulta el caso con kubectl', () => {
+  expect(ejecutar('pista', c)[0]).toContain('cd diagnostico')
+  en('diagnostico')
+  const ve = (orden: string, consulta: string) => { ejecutar(orden, c); expect(c.diagnostico.enviar).toHaveBeenLastCalledWith({ tipo: 'ver', consulta }) }
+  ve('kubectl get pods', 'pods')
+  ve('kubectl -n cafeteria get svc', 'services')
+  ve('kubectl describe pod menu-6c7bbd7cd5-67nfh', 'describe-menu')
+  ve('kubectl logs deployment/web', 'logs-web')
+  ve('kubectl describe networkpolicies', 'red')
+  expect(ejecutar('kubectl delete pod web', c)[0]).toContain('Prueba:')
+  expect(ejecutar('responder 9', c)[0]).toContain('de 1 a 4')
+  ejecutar('responder 1', c); expect(c.diagnostico.enviar).toHaveBeenLastCalledWith({ tipo: 'responder', id: c.diagnostico.e.opciones[0] })
+  expect(completar('kubectl describe pod ', c).opciones).toEqual(['web', 'menu', 'almacen'])
 })

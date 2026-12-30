@@ -65,6 +65,9 @@ export const labs: Lab[] = [
   armar('gitops', 'GitOps',
     'Lleva al clúster lo que dice Git, y deshace lo que se cambie a mano, con Argo CD.',
     ['manifests/aplicacion.yaml', 'manifests/proyecto.yaml', 'repo/deployment.yaml', 'repo/service.yaml', 'argocd/kustomization.yaml', 'manifests/git.yaml'], 'labs/gitops'),
+  armar('diagnostico', 'Diagnóstico',
+    'Rompe un sistema de tres piezas sin decirte cómo, para que encuentres la causa y lo arregles.',
+    ['web.yaml', 'menu.yaml', 'almacen.yaml', 'red.yaml', 'config.yaml', 'cuota.yaml', 'codigo.yaml', 'cliente.yaml']),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
