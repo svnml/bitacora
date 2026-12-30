@@ -1,0 +1,86 @@
+# internalTrafficPolicy: cada pod le habla al recolector de su propio nodo.
+apiVersion: v1
+kind: Service
+metadata:
+  name: recolector
+  namespace: trazas
+  labels:
+    app.kubernetes.io/name: recolector
+spec:
+  internalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/name: recolector
+  ports:
+    - name: otlp
+      port: 4318
+      targetPort: otlp
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: recolector
+  namespace: trazas
+  labels:
+    app.kubernetes.io/name: recolector
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: recolector
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: recolector
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsUser: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: recolector
+          image: otel/opentelemetry-collector-k8s:0.167.0
+          args: [--config=/etc/recolector/recolector.yml]
+          env:
+            - name: GOMEMLIMIT
+              value: 100MiB
+          ports:
+            - name: otlp
+              containerPort: 4318
+            - name: salud
+              containerPort: 13133
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: salud
+            periodSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/recolector
+            - name: logs
+              mountPath: /var/log/pods
+              readOnly: true
+            - name: avance
+              mountPath: /var/lib/recolector
+      volumes:
+        - name: config
+          configMap:
+            name: recolector-config
+        - name: logs
+          hostPath:
+            path: /var/log/pods
+        - name: avance
+          hostPath:
+            path: /var/lib/recolector
+            type: DirectoryOrCreate

@@ -29,7 +29,7 @@ spec:
             - name: GF_AUTH_ANONYMOUS_ENABLED
               value: "true"
             - name: GF_AUTH_ANONYMOUS_ORG_ROLE
-              value: Viewer
+              value: Editor
             - name: GF_AUTH_DISABLE_LOGIN_FORM
               value: "true"
             - name: GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION
@@ -39,7 +39,7 @@ spec:
             - name: GF_PLUGINS_DISABLE_PLUGINS
               value: "cloudwatch,elasticsearch,grafana-azure-monitor-datasource,\
                 grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,\
-                jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin"
+                jaeger,mssql,mysql,opentsdb,stackdriver,zipkin"
             - name: GF_ANALYTICS_REPORTING_ENABLED
               value: "false"
             - name: GF_ANALYTICS_CHECK_FOR_UPDATES

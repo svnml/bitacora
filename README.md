@@ -17,6 +17,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [Helm](labs/helm/README.md) (own chart, two environments, rollbacks) | Ready |
 | [Terraform](labs/terraform/README.md) (own module, remote state, tests) | Ready |
 | [Go API](labs/api/README.md) (Gin, PostgreSQL, concurrency) | Ready |
+| [Logs and traces](labs/trazas/README.md) (OpenTelemetry, Loki, Tempo) | Ready |
 | [Blind troubleshooting](labs/diagnostico/README.md) (12 random faults, hints, automatic check) | Ready |
 
 ## Run it
@@ -46,6 +47,8 @@ make caso                           # Break a small system at random and go find
 make desplegar LAB=helm             # one chart, installed for staging and production
 make desplegar LAB=terraform        # per-team namespaces, quotas and access
 make desplegar LAB=api              # Gin and PostgreSQL, sells seats without overselling
+make desplegar LAB=trazas           # follow one purchase across services with OpenTelemetry
+make dormir LAB=gitops              # free memory without deleting anything; "make despertar" brings it back
 make probar-api                     # test it against a real, temporary PostgreSQL
 make probar-alertas                 # unit-test the alert rules, no cluster needed
 make revisar                        # validate workflows, manifests, the Helm chart, Terraform and alert rules

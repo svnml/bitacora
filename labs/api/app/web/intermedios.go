@@ -27,12 +27,17 @@ func identificar() gin.HandlerFunc {
 	}
 }
 
+// esDelPublico deja fuera lo que preguntan Kubernetes y Prometheus cada pocos segundos: es puro ruido.
+func esDelPublico(r *http.Request) bool {
+	return r.URL.Path != "/salud" && r.URL.Path != "/listo" && r.URL.Path != "/metrics"
+}
+
 // registrar escribe una línea por petición, después de atenderla.
 func registrar(log *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		inicio := time.Now()
 		c.Next()
-		if c.FullPath() == "/salud" || c.FullPath() == "/listo" || c.FullPath() == "/metrics" {
+		if !esDelPublico(c.Request) {
 			return
 		}
 		nivel := slog.LevelInfo
@@ -61,7 +66,7 @@ func medir(registro *prometheus.Registry) gin.HandlerFunc {
 // recuperar convierte un panic en un 500, para que no se corte la conexión sin respuesta.
 func recuperar(log *slog.Logger) gin.HandlerFunc {
 	return gin.CustomRecoveryWithWriter(nil, func(c *gin.Context, causa any) {
-		log.Error("panic", "id", c.GetString(claveID), "causa", fmt.Sprint(causa))
+		log.ErrorContext(c.Request.Context(), "panic", "id", c.GetString(claveID), "causa", fmt.Sprint(causa))
 		responderError(c, http.StatusInternalServerError, "error interno")
 	})
 }

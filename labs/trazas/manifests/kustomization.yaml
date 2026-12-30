@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - conexion.yaml
+  - loki.yaml
+  - tempo.yaml
+  - recolector.yaml
+  - taquilla.yaml
+
+configMapGenerator:
+  - name: loki-config
+    namespace: trazas
+    files: [loki.yml]
+  - name: tempo-config
+    namespace: trazas
+    files: [tempo.yml]
+  - name: recolector-config
+    namespace: trazas
+    files: [recolector.yml]

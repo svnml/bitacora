@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"bitacora/entradas/postgres"
+	"bitacora/entradas/taquilla"
+	"bitacora/entradas/trazas"
 	"bitacora/entradas/web"
 
 	"github.com/gin-gonic/gin"
@@ -37,6 +39,8 @@ func ejecutar(ctx context.Context, args []string) error {
 	switch orden {
 	case "servir":
 		return servir(ctx)
+	case "taquilla":
+		return venderEnTaquilla(ctx)
 	case "migrar":
 		aplicadas, err := postgres.Migrar(ctx, os.Getenv("BASE_URL"))
 		fmt.Println("migraciones nuevas:", len(aplicadas), aplicadas)
@@ -47,12 +51,17 @@ func ejecutar(ctx context.Context, args []string) error {
 		<-ctx.Done()
 		return nil
 	}
-	return errors.New("usa: servir | migrar | carga reservar CANTIDAD FUNCION | carga leer DURACION")
+	return errors.New("usa: servir | taquilla | migrar | carga reservar CANTIDAD FUNCION | carga comprar CANTIDAD FUNCION | carga leer DURACION")
 }
 
 func servir(ctx context.Context) error {
 	gin.SetMode(gin.ReleaseMode)
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := trazas.Log(os.Stdout)
+	enviarPendiente, err := trazas.Iniciar(ctx, "api", log)
+	if err != nil {
+		return err
+	}
+	defer enviarPendiente()
 	pool, err := postgres.Abrir(ctx, os.Getenv("BASE_URL"), entero("CONEXIONES", 5))
 	if err != nil {
 		return err
@@ -65,6 +74,23 @@ func servir(ctx context.Context) error {
 	}
 	var cerrando atomic.Bool
 	rutas := web.Rutas(repo, web.Config{Token: os.Getenv("TOKEN"), Plazo: duracion("PLAZO", 2*time.Second), Cerrando: cerrando.Load}, log)
+	return atender(ctx, rutas, &cerrando, log)
+}
+
+// venderEnTaquilla enciende el otro servicio: no toca la base, solo le habla a la API.
+func venderEnTaquilla(ctx context.Context) error {
+	gin.SetMode(gin.ReleaseMode)
+	log := trazas.Log(os.Stdout)
+	enviarPendiente, err := trazas.Iniciar(ctx, "taquilla", log)
+	if err != nil {
+		return err
+	}
+	defer enviarPendiente()
+	return atender(ctx, taquilla.Rutas(os.Getenv("API_URL"), os.Getenv("TOKEN"), log), new(atomic.Bool), log)
+}
+
+// atender enciende el servidor y espera el aviso de apagado.
+func atender(ctx context.Context, rutas http.Handler, cerrando *atomic.Bool, log *slog.Logger) error {
 	servidor := &http.Server{
 		Addr: ":8080", Handler: rutas,
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
@@ -79,7 +105,7 @@ func servir(ctx context.Context) error {
 		return err
 	case <-ctx.Done():
 	}
-	return apagar(servidor, &cerrando, duracion("PAUSA_CIERRE", 5*time.Second), log)
+	return apagar(servidor, cerrando, duracion("PAUSA_CIERRE", 5*time.Second), log)
 }
 
 // apagar deja de recibir y termina lo que está en curso. La pausa da tiempo a que

@@ -254,6 +254,15 @@ button:disabled { cursor: default; color: var(--tenue); }
 .trabajos li { display: grid; grid-template-columns: 6.5rem 17.5rem minmax(0, 1fr) 5rem; gap: 0.8rem; align-items: center; padding: 0.22rem 0.4rem; margin-left: -0.4rem; border-bottom: 2px dashed var(--apagado); line-height: 1.05; }
 .trabajos :is([data-estado='espera'], [data-estado='omitido']) :is(span, strong) { color: var(--tenue); }
 .trabajos [data-estado='falla'] strong { color: inherit; }
+.cascada { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.cascada button { display: grid; grid-template-columns: 5rem 19rem 4.5rem minmax(0, 1fr); gap: 0.6rem; align-items: center; width: 100%; border: 0; padding: 0 0.4rem; text-align: left; line-height: 1.15; }
+.cascada button > span:nth-child(3) { text-align: right; }
+.cascada .grafico { height: 0.8rem; }
+@media (max-width: 700px) {
+  .cascada button { grid-template-columns: 4.2rem minmax(0, 1fr) auto; gap: 0 0.4rem; padding-block: 0.15rem; }
+  .cascada button > span { overflow-wrap: anywhere; }
+  .cascada .grafico { grid-column: 1 / -1; height: 0.6rem; }
+}
 .respuesta { max-width: none; font-size: 1.15rem; }
 .registro h2 { font-size: 1.15rem; }
 .registro ol { list-style: none; margin: 0.2rem 0 0; padding: 0; min-height: 0; }
@@ -328,7 +337,7 @@ button:disabled { cursor: default; color: var(--tenue); }
   .tubo { padding: 13px 26px 11px; }
   .panel { height: 34px; margin-top: 4px; }
   .menu { gap: 0.4rem; }
-  .menu a { padding-block: 0; line-height: 1.05; }
+  .menu a { padding-block: 0; line-height: 1; }
   .indice { margin-top: 0.8rem; }
   .indice li > a, .indice li.pendiente { padding-block: 0.12rem; }
   .inicio h1 { font-size: 3rem; }

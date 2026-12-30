@@ -1,0 +1,163 @@
+# Explicaciones de Logs y trazas. "ruta" apunta a una función o a un campo; la web calcula las líneas.
+
+- archivo: trazas.go
+  ruta: "Iniciar"
+  titulo: "Encender las trazas"
+  texto: "Crea quien arma los tramos y quien los envía, en grupos y por segundo plano. Si no hay dirección configurada, no hace nada."
+  siFalta: "Los tramos se crearían en el vacío, y nadie los guardaría."
+
+- archivo: trazas.go
+  ruta: "Iniciar/NewSchemaless"
+  titulo: "Quién habla"
+  texto: "El nombre del servicio y el pod van en cada tramo. Con eso separas la taquilla de la API en la misma traza."
+  siFalta: "Todo aparecería como \"unknown_service\"."
+
+- archivo: trazas.go
+  ruta: "Iniciar/SetErrorHandler"
+  titulo: "Si no se puede enviar"
+  texto: "Lo anota y sigue. Las trazas ayudan a entender el programa, nunca deben detenerlo."
+  siFalta: "OpenTelemetry escribiría el error por su cuenta, en un formato distinto al resto del log."
+
+- archivo: trazas.go
+  ruta: "Propagador"
+  titulo: "El hilo que une los programas"
+  texto: "Escribe la cabecera traceparent, con el id de la traza y el del tramo que llama. Es un estándar: la entiende un servicio en cualquier lenguaje."
+  siFalta: "Cada programa empieza su propia traza. Es la falla 3."
+
+- archivo: trazas.go
+  ruta: "conTraza"
+  titulo: "El puente hacia los logs"
+  texto: "Envuelve al que escribe JSON y agrega el id de la traza, que viaja en el contexto."
+  siFalta: "Tendrías los logs por un lado y las trazas por otro, unidos solo por la hora."
+
+- archivo: taquilla.go
+  ruta: "Rutas"
+  titulo: "Un cliente que avisa"
+  texto: "otelhttp.NewTransport crea un tramo por cada petición que sale, y le pone la cabecera. No hay que tocar cada llamada."
+  siFalta: "No verías cuánto se espera a la API, y la traza se cortaría aquí."
+
+- archivo: taquilla.go
+  ruta: "registrar"
+  titulo: "El id, también para el cliente"
+  texto: "Va en la cabecera X-Traza. Si alguien reclama, con ese dato encuentras su compra exacta."
+  siFalta: "Habría que buscar por hora aproximada, entre miles."
+
+- archivo: taquilla.go
+  ruta: "comprar"
+  titulo: "Dos peticiones, una traza"
+  texto: "No menciona las trazas: van en el contexto. Por eso es tan importante pasarlo siempre."
+  siFalta: "Con context.Background() en vez del contexto recibido, la API empezaría una traza nueva."
+
+- archivo: taquilla.go
+  ruta: "cartelera"
+  titulo: "Funciona, y tiene un problema"
+  texto: "Mira su traza antes de leer el código con calma. Es el ejercicio."
+  siFalta: "No aparece en los logs ni en los errores: solo en la forma de la traza."
+
+- archivo: recolector.yml
+  ruta: "receivers.otlp"
+  titulo: "Por aquí llegan las trazas"
+  texto: "OTLP es el formato de OpenTelemetry. Los programas envían aquí, y no saben dónde se guardan."
+  siFalta: "Habría que configurar Tempo en cada programa, y cambiarlos todos al cambiar de herramienta."
+
+- archivo: recolector.yml
+  ruta: "receivers.filelog"
+  titulo: "Los logs, desde el disco"
+  texto: "Kubernetes escribe lo que imprime cada contenedor en un archivo del nodo. \"storage\" recuerda hasta dónde leyó."
+  siFalta: "Al reiniciarse repetiría todos los logs, o se saltaría lo escrito mientras no estaba."
+
+- archivo: recolector.yml
+  ruta: "receivers.filelog.operators"
+  titulo: "Entender cada línea"
+  texto: "Separa lo que agrega Kubernetes, y si la línea es JSON saca la hora, el nivel y el id de la traza. PostgreSQL no escribe JSON, y pasa igual."
+  siFalta: "Loki guardaría texto suelto, y no podrías pasar de un log a su traza."
+
+- archivo: recolector.yml
+  ruta: "processors.memory_limiter"
+  titulo: "Un tope antes que el del pod"
+  texto: "Cerca del límite rechaza datos y pide que se los reenvíen. Va siempre primero."
+  siFalta: "Con mucha carga, Kubernetes mataría al recolector y se perdería lo que tenía en memoria."
+
+- archivo: recolector.yml
+  ruta: "service.pipelines"
+  titulo: "Cada dato por su camino"
+  texto: "Quién recibe, qué se le hace y a dónde va. Lo que no está en un camino no se usa, aunque esté definido arriba."
+  siFalta: "El recolector no arranca si no hay ninguno."
+
+- archivo: recolector.yaml
+  ruta: "Service/spec.internalTrafficPolicy"
+  titulo: "Al del mismo nodo"
+  texto: "El tráfico no sale del nodo, y cada recolector atiende a sus vecinos."
+  siFalta: "Las trazas cruzarían la red sin necesidad. A cambio, si el de tu nodo no está, nadie lo reemplaza."
+
+- archivo: recolector.yaml
+  ruta: "DaemonSet/spec.template.spec.securityContext"
+  titulo: "root, con una sola razón"
+  texto: "Los archivos de logs son de root. Se le quitan todas las capacidades, y esa carpeta es de solo lectura."
+  siFalta: "Otro usuario no puede leer esos archivos ni anotar su avance."
+
+- archivo: recolector.yaml
+  ruta: "DaemonSet/spec.template.spec.volumes"
+  titulo: "Dos carpetas del nodo"
+  texto: "Una con los logs y otra donde anota su avance. Por esto el espacio es privilegiado."
+  siFalta: "Con emptyDir, el avance se perdería cada vez que se recrea el pod."
+
+- archivo: conexion.yaml
+  ruta: "data.OTEL_EXPORTER_OTLP_ENDPOINT"
+  titulo: "Una dirección para todos"
+  texto: "La API la lee solo si existe este ConfigMap, así que el lab anterior funciona solo."
+  siFalta: "Los programas corren igual, sin enviar trazas."
+
+- archivo: conexion.yaml
+  ruta: "data.OTEL_TRACES_SAMPLER_ARG"
+  titulo: "Cuántas guardar"
+  texto: "1 es todas. En producción suele ser una parte. \"parentbased\" significa que quien empieza decide, y los demás le hacen caso."
+  siFalta: "Sin parentbased, cada servicio decidiría solo y quedarían trazas a medias."
+
+- archivo: loki.yml
+  ruta: "distributor.otlp_config"
+  titulo: "Pocas etiquetas"
+  texto: "Loki solo indexa esto, y busca el resto leyendo el texto. Por eso es barato."
+  siFalta: "Una etiqueta con miles de valores lo detiene. Es la falla 5."
+
+- archivo: loki.yml
+  ruta: "limits_config.max_global_streams_per_user"
+  titulo: "Un freno"
+  texto: "Cada combinación de etiquetas es un grupo de archivos. Al pasar de 50 rechaza los nuevos; el límite normal es 5000."
+  siFalta: "Una etiqueta mal elegida llenaría la memoria sin avisar."
+
+- archivo: loki.yml
+  ruta: "schema_config"
+  titulo: "Cómo guarda"
+  texto: "El formato, con fecha de inicio. Para cambiarlo se agrega otro con fecha futura, y los datos viejos siguen legibles."
+  siFalta: "Loki no arranca."
+
+- archivo: tempo.yml
+  ruta: "live_store"
+  titulo: "Buscar sin esperar"
+  texto: "Una traza se puede abrir por su id casi al instante. Para buscarla por duración, primero tiene que pasar a un bloque."
+  siFalta: "Con los valores normales, la búsqueda va medio minuto atrasada."
+
+- archivo: tempo.yml
+  ruta: "storage.trace"
+  titulo: "Sin base de datos"
+  texto: "Guarda archivos. En producción van a S3, y por eso guardar muchas trazas sale barato."
+  siFalta: "Tempo no tendría dónde escribir."
+
+- archivo: fuentes.yml
+  ruta: "datasources.1.jsonData.derivedFields"
+  titulo: "Del log a la traza"
+  texto: "Si la línea tiene trace_id, Grafana agrega un botón que la abre en Tempo."
+  siFalta: "Tendrías que copiar el id y pegarlo a mano."
+
+- archivo: fuentes.yml
+  ruta: "datasources.2.jsonData.tracesToLogsV2"
+  titulo: "De la traza al log"
+  texto: "El camino inverso. Busca cinco minutos antes y después, porque Loki siempre necesita un rango."
+  siFalta: "Verías que algo falló, sin el mensaje de error."
+
+- archivo: taquilla.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.envFrom"
+  titulo: "La misma conexión que la API"
+  texto: "Trae todas las variables del ConfigMap. Se leen al arrancar: si cambian, hay que reiniciar el pod."
+  siFalta: "La taquilla no enviaría trazas, y la compra empezaría recién en la API."

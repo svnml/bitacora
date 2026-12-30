@@ -1,0 +1,10 @@
+# La API y la taquilla leen esto como variables. Son nombres estándar: los entiende cualquier programa con OpenTelemetry.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trazas
+  namespace: entradas
+data:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://recolector.trazas:4318
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "1"

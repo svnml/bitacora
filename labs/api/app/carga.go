@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-var errUso = errors.New("usa: carga reservar CANTIDAD FUNCION | carga leer DURACION")
+var errUso = errors.New("usa: carga reservar CANTIDAD FUNCION | carga comprar CANTIDAD FUNCION | carga leer DURACION")
 
 // carga hace de muchos clientes a la vez y cuenta las respuestas.
 func carga(ctx context.Context, args []string) error {
@@ -28,14 +28,18 @@ func carga(ctx context.Context, args []string) error {
 	inicio := time.Now()
 	var grupo sync.WaitGroup
 	switch args[0] {
-	case "reservar":
+	case "reservar", "comprar":
 		cantidad, err := strconv.Atoi(args[1])
 		if err != nil || len(args) < 3 {
 			return errUso
 		}
+		ruta := "/v1/funciones/" + args[2] + "/reservas"
+		if args[0] == "comprar" {
+			c.base, ruta = "http://taquilla", "/comprar/"+args[2]
+		}
 		for i := range cantidad {
 			grupo.Go(func() {
-				c.pedir(ctx, "POST", "/v1/funciones/"+args[2]+"/reservas", fmt.Sprintf(`{"cliente":"cliente-%d","asientos":1}`, i))
+				c.pedir(ctx, "POST", ruta, fmt.Sprintf(`{"cliente":"cliente-%d","asientos":1}`, i))
 			})
 		}
 	case "leer":
@@ -59,6 +63,9 @@ func carga(ctx context.Context, args []string) error {
 		fmt.Printf("%5d  %s\n", c.cuenta[r], r)
 	}
 	fmt.Printf("en %s; la más lenta, %s\n", time.Since(inicio).Round(10*time.Millisecond), c.lenta.Round(time.Millisecond))
+	if c.traza != "" {
+		fmt.Println("traza de la más lenta:", c.traza)
+	}
 	return nil
 }
 
@@ -68,10 +75,11 @@ type cliente struct {
 	mu     sync.Mutex
 	cuenta map[string]int
 	lenta  time.Duration
+	traza  string
 }
 
 func (c *cliente) pedir(ctx context.Context, metodo, ruta, cuerpo string) {
-	resultado, inicio := "sin respuesta", time.Now()
+	resultado, traza, inicio := "sin respuesta", "", time.Now()
 	peticion, err := http.NewRequestWithContext(ctx, metodo, c.base+ruta, strings.NewReader(cuerpo))
 	if err == nil {
 		peticion.Header.Set("Authorization", "Bearer "+os.Getenv("TOKEN"))
@@ -79,7 +87,7 @@ func (c *cliente) pedir(ctx context.Context, metodo, ruta, cuerpo string) {
 		if respuesta, err = c.http.Do(peticion); err == nil {
 			_, _ = io.Copy(io.Discard, respuesta.Body)
 			respuesta.Body.Close()
-			resultado = respuesta.Status
+			resultado, traza = respuesta.Status, respuesta.Header.Get("X-Traza")
 		}
 	}
 	if err != nil {
@@ -89,5 +97,7 @@ func (c *cliente) pedir(ctx context.Context, metodo, ruta, cuerpo string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.cuenta[resultado]++
-	c.lenta = max(c.lenta, time.Since(inicio))
+	if t := time.Since(inicio); t > c.lenta {
+		c.lenta, c.traza = t, traza
+	}
 }

@@ -30,6 +30,8 @@ NS_helm    := libreria-produccion
 CARGA_helm := deployment/libreria
 NS_api    := entradas
 CARGA_api := statefulset/postgres deployment/api deployment/cliente
+NS_trazas    := trazas
+CARGA_trazas := deployment/loki deployment/tempo daemonset/recolector
 NS_terraform    := terraform
 CARGA_terraform :=
 NS    := $(NS_$(LAB))
@@ -37,7 +39,7 @@ CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api construir-api probar-api escanear-api api clave-api revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api requisitos-trazas construir-api probar-api escanear-api api clave-api traza buscar-trazas registros revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado dormir despertar pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -120,6 +122,12 @@ requisitos-api: construir-api
 	@$(KUBECTL) -n entradas get secret entradas >/dev/null 2>&1 || \
 	  $(KUBECTL) -n entradas create secret generic entradas --from-literal=clave="$$(openssl rand -hex 16)" --from-literal=token="$$(openssl rand -hex 16)"
 
+# La API lee la conexión al arrancar, por eso el ConfigMap va antes. Grafana es el del lab de Observabilidad.
+requisitos-trazas:
+	@$(KUBECTL) apply -f labs/api/manifests/namespace.yaml -f labs/trazas/manifests/conexion.yaml
+	$(MAKE) desplegar LAB=api
+	$(MAKE) desplegar LAB=observabilidad
+
 requisitos-helm: $(HELM)
 
 requisitos-terraform:
@@ -127,6 +135,17 @@ requisitos-terraform:
 
 requisitos-diagnostico:
 	@node cluster/caso.mjs restaurar
+
+# Como variable de entorno, las comillas y llaves de la consulta llegan intactas.
+export Q
+traza: ## Dibuja una traza en la terminal, con ID=
+	@node cluster/trazas.mjs traza "$(ID)"
+
+buscar-trazas: ## Busca trazas, por ejemplo Q='{ duration > 500ms }'
+	@node cluster/trazas.mjs buscar "$$Q"
+
+registros: ## Busca en los logs, por ejemplo Q='{service_name="api"} |= "error"'
+	@node cluster/trazas.mjs registros "$$Q"
 
 caso: ## Rompe la cafetería sin decir cómo; CUANTOS=2 mezcla dos fallas
 	@node cluster/caso.mjs nuevo "$(or $(CUANTOS),1)" "$(CASO)"
@@ -152,8 +171,8 @@ requisitos-statefulset:
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform api,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm, terraform o api."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform api trazas,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm, terraform, api o trazas."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	elif [ -d labs/$(LAB)/chart ]; then $(KUBECTL) apply -f labs/$(LAB)/manifests/ && for a in pruebas produccion; do \
 	  $(HELM) --kube-context k3d-bitacora upgrade --install libreria labs/$(LAB)/chart -n libreria-$$a \
@@ -196,7 +215,7 @@ clave-api: ## Muestra el token del lab de APIs
 # Las pruebas se compilan aquí y corren junto a un PostgreSQL temporal, compartiendo su red: así no se abre ningún puerto.
 probar-api: ## Prueba la API de Go contra un PostgreSQL temporal, sin clúster
 	@rm -rf .herramientas/api && mkdir -p .herramientas/api
-	cd labs/api/app && go vet ./... && go test ./dominio ./web && CGO_ENABLED=0 go test -c -o $(CURDIR)/.herramientas/api/ ./postgres
+	cd labs/api/app && go vet ./... && go test ./dominio ./web ./trazas ./taquilla && CGO_ENABLED=0 go test -c -o $(CURDIR)/.herramientas/api/ ./postgres
 	@docker rm -f bitacora-prueba-pg >/dev/null 2>&1 || true
 	@docker run -d --rm --name bitacora-prueba-pg --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=prueba \
 	  -v $(CURDIR)/.herramientas/api:/pruebas:ro postgres:18.7-alpine >/dev/null
@@ -208,6 +227,14 @@ probar-colas: ## Prueba el consumidor de Go, sin clúster
 
 estado: ## Muestra los objetos de un lab, por ejemplo LAB=daemonset
 	$(KUBECTL) -n $(NS) get deployments,replicasets,daemonsets,pods,endpointslices -o wide
+
+# Todos los labs a la vez no caben en 4 GB. Los datos quedan en sus volúmenes, y al despertar vuelven las mismas réplicas.
+LABS_NS = $(NS) $(if $(filter gitops,$(LAB)),argocd) $(if $(filter helm,$(LAB)),libreria-pruebas) $(if $(filter ingress,$(LAB)),cert-manager)
+dormir: ## Apaga los pods de un lab sin borrar nada, para liberar memoria
+	@./cluster/dormir.sh dormir $(LABS_NS)
+
+despertar: ## Vuelve a encender un lab dormido
+	@./cluster/dormir.sh despertar $(LABS_NS)
 
 abajo: ## Borra el clúster completo
 	k3d cluster delete bitacora

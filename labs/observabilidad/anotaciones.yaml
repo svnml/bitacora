@@ -148,8 +148,8 @@
 
 - archivo: grafana.yaml
   ruta: Deployment/spec.template.spec.containers.0.env
-  titulo: Entrar sin contraseña, solo para mirar
-  texto: Cualquiera entra como Viewer, y no se crea el usuario admin, así no hay una clave por defecto. Es razonable solo porque está en tu máquina. En una empresa se usa el inicio de sesión corporativo.
+  titulo: Entrar sin contraseña
+  texto: Cualquiera entra como Editor, que es lo que pide la pantalla Explorar, y no se crea el usuario admin, así no hay una clave por defecto. Es razonable solo porque está en tu máquina. En una empresa se usa el inicio de sesión corporativo.
   siFalta: Grafana crea el usuario admin con la clave admin, un descuido que se encuentra en internet a diario.
 
 - archivo: grafana.yaml

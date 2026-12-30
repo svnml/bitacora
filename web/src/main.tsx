@@ -24,6 +24,8 @@ import * as TF from './simuladores/terraform'
 import { VistaTerraform } from './simuladores/VistaTerraform'
 import * as AP from './simuladores/api'
 import { VistaApi } from './simuladores/VistaApi'
+import * as TZ from './simuladores/trazas'
+import { VistaTrazas } from './simuladores/VistaTrazas'
 import { VistaDiagnostico } from './simuladores/VistaDiagnostico'
 import { VistaGitops } from './simuladores/VistaGitops'
 import { VistaStatefulSet } from './simuladores/VistaStatefulSet'
@@ -151,6 +153,7 @@ function App() {
   const [helm, enviarH] = useReducer(H.reducir, null, H.inicial)
   const [terraform, enviarTF] = useReducer(TF.reducir, null, TF.inicial)
   const [api, enviarAP] = useReducer(AP.reducir, null, AP.inicial)
+  const [trazas, enviarTZ] = useReducer(TZ.reducir, null, TZ.inicial)
   // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
   useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
@@ -199,6 +202,7 @@ function App() {
                 : lab.id === 'helm' ? <VistaHelm e={helm} enviar={enviarH} />
                 : lab.id === 'terraform' ? <VistaTerraform e={terraform} enviar={enviarTF} />
                 : lab.id === 'api' ? <VistaApi e={api} enviar={enviarAP} />
+                : lab.id === 'trazas' ? <VistaTrazas e={trazas} enviar={enviarTZ} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
@@ -225,6 +229,7 @@ function App() {
           helm: { e: helm, enviar: enviarH },
           terraform: { e: terraform, enviar: enviarTF },
           api: { e: api, enviar: enviarAP },
+          trazas: { e: trazas, enviar: enviarTZ },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

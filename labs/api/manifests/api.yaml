@@ -43,7 +43,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: migrar
-          image: bitacora-entradas:1.0.2
+          image: bitacora-entradas:1.1.0
           args: [migrar]
           env:
             - name: CLAVE
@@ -66,8 +66,13 @@ spec:
               drop: [ALL]
       containers:
         - name: api
-          image: bitacora-entradas:1.0.2
+          image: bitacora-entradas:1.1.0
           args: [servir]
+          # Lo crea el lab de Logs y trazas. Sin él, la API corre igual, pero no envía trazas.
+          envFrom:
+            - configMapRef:
+                name: trazas
+                optional: true
           env:
             - name: CLAVE
               valueFrom:

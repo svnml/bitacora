@@ -9,3 +9,31 @@ datasources:
     editable: false
     jsonData:
       timeInterval: 15s
+  # Las dos siguientes responden cuando está desplegado el lab de Logs y trazas.
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki.trazas:3100
+    editable: false
+    jsonData:
+      derivedFields:
+        - name: Traza
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: tempo
+          url: $${__value.raw}
+          urlDisplayLabel: Ver la traza
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    access: proxy
+    url: http://tempo.trazas:3200
+    editable: false
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        customQuery: true
+        query: '{service_name=~".+"} | trace_id="$${__trace.traceId}"'

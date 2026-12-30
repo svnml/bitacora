@@ -84,6 +84,10 @@ export const labs: Lab[] = [
     'Vende entradas con Gin y PostgreSQL, sin vender de más aunque muchos compren a la vez.',
     ['app/web/rutas.go', 'app/web/manejadores.go', 'app/web/intermedios.go', 'app/dominio/reserva.go', 'app/postgres/repositorio.go', 'app/postgres/migrar.go',
       'app/postgres/migraciones/001_inicial.sql', 'app/main.go', 'manifests/api.yaml'], 'labs/api'),
+  armar('trazas', 'Logs y trazas',
+    'Sigue una compra por todos los programas que toca, y encuentra dónde se fue el tiempo.',
+    ['api/app/trazas/trazas.go', 'api/app/taquilla/taquilla.go', 'trazas/manifests/recolector.yml', 'trazas/manifests/recolector.yaml', 'trazas/manifests/conexion.yaml',
+      'trazas/manifests/loki.yml', 'trazas/manifests/tempo.yml', 'observabilidad/manifests/fuentes.yml', 'trazas/manifests/taquilla.yaml'], 'labs'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }

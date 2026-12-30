@@ -9,6 +9,7 @@ import (
 
 	"bitacora/entradas/dominio"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +31,8 @@ func Abrir(ctx context.Context, url string, conexiones int) (*pgxpool.Pool, erro
 	cfg.MaxConns = int32(conexiones)
 	cfg.MaxConnLifetime = 30 * time.Minute
 	cfg.ConnConfig.ConnectTimeout = 2 * time.Second
+	// Crea un tramo por cada consulta, y otro por la espera de una conexión libre.
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithTrimSQLInSpanName(), otelpgx.WithQuerySpanNamePrefix())
 	return pgxpool.NewWithConfig(ctx, cfg)
 }
 

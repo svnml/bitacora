@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin/binding"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 
 // Config es lo que cambia entre ambientes.
@@ -35,7 +36,7 @@ func Rutas(repo dominio.Repositorio, cfg Config, log *slog.Logger) *gin.Engine {
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
 	_ = r.SetTrustedProxies(nil)
-	r.Use(identificar(), registrar(log), medir(registro), recuperar(log))
+	r.Use(identificar(), otelgin.Middleware("api", otelgin.WithFilter(esDelPublico)), registrar(log), medir(registro), recuperar(log))
 	r.NoRoute(func(c *gin.Context) { responderError(c, 404, "esa dirección no existe") })
 	r.NoMethod(func(c *gin.Context) { responderError(c, 405, "esa dirección no acepta "+c.Request.Method) })
 
