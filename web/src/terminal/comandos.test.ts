@@ -3,6 +3,7 @@ import { bloquesDe, labs } from '../labs'
 import * as DS from '../simuladores/daemonset'
 import * as D from '../simuladores/deployment'
 import * as O from '../simuladores/observabilidad'
+import * as I from '../simuladores/ingress'
 import { completar, ejecutar, type Contexto } from './comandos'
 
 let c: Contexto
@@ -10,7 +11,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -66,7 +67,7 @@ it('completa con Tab', () => {
   expect(completar('exp', c)).toEqual({ linea: 'explica ', opciones: [] })
   expect(completar('cd da', c).linea).toBe('cd daemonset ')
   expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
-  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'crt'])
+  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'curl', 'crt'])
   expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
 })
 
@@ -93,4 +94,19 @@ it('en observabilidad consulta y cambia objetivos', () => {
   expect(c.observabilidad.enviar).toHaveBeenLastCalledWith({ tipo: 'cambiar', nombre: 'agent-1', situacion: 'ausente' })
   expect(ejecutar('quitar web', c)[0]).toContain('fallar web')
   expect(ejecutar('kubectl get pods', c)[0]).toContain('no usa pods')
+})
+
+it('en ingress sigue peticiones y provoca fallas', () => {
+  expect(ejecutar('curl https://bitacora.localhost', c)[0]).toContain('cd ingress')
+  en('ingress')
+  expect(ejecutar('curl https://bitacora.localhost:8443/labs', c)).toEqual(['200 OK'])
+  expect(ejecutar('curl -k https://otra.localhost', c)).toHaveLength(2)
+  expect(ejecutar('curl bitacora.localhost', c)[0]).toContain('301')
+  expect(ejecutar('curl https://google.com', c)[0]).toContain('conoce estos nombres')
+  ejecutar('fallar pods', c)
+  expect(c.ingress.enviar).toHaveBeenLastCalledWith({ tipo: 'falla', id: 'pods', activa: true })
+  ejecutar('volver pods', c)
+  expect(c.ingress.enviar).toHaveBeenLastCalledWith({ tipo: 'falla', id: 'pods', activa: false })
+  expect(ejecutar('fallar agent-0', c)[0]).toContain('certificado')
+  expect(ejecutar('publicar', c)[0]).toContain('curl')
 })

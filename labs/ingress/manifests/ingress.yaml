@@ -1,0 +1,28 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: bitacora
+  labels:
+    app.kubernetes.io/name: web
+    app.kubernetes.io/part-of: bitacora
+  annotations:
+    cert-manager.io/cluster-issuer: bitacora-ca
+    cert-manager.io/duration: 2160h
+    cert-manager.io/renew-before: 720h
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [bitacora.localhost]
+      secretName: web-tls
+  rules:
+    - host: bitacora.localhost
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http

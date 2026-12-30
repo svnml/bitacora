@@ -1,0 +1,118 @@
+# Explicaciones del código. Cada "ruta" apunta a un campo real del archivo:
+# la web calcula las líneas sola y una prueba falla si la ruta deja de existir.
+# En archivos con varios objetos se antepone el tipo, por ejemplo "Service/spec.type".
+# Si hay dos objetos del mismo tipo, la ruta apunta al primero.
+
+- archivo: ingress.yaml
+  ruta: metadata.namespace
+  titulo: Junto al Service, no junto a Traefik
+  texto: Un Ingress solo puede enviar a Services de su propio namespace. Así cada equipo publica su aplicación sin tocar el controlador.
+  siFalta: Se crearía en "default", donde no existe el Service web, y la respuesta sería 404.
+
+- archivo: ingress.yaml
+  ruta: metadata.annotations
+  titulo: Pedir el certificado
+  texto: cert-manager vigila los Ingress. Al ver cluster-issuer crea el certificado para los nombres de la sección tls. Dura 90 días (2160h) y se renueva 30 días antes de vencer (720h).
+  siFalta: Nadie crea el Secret. Tendrías que generar el certificado a mano y acordarte de renovarlo.
+
+- archivo: ingress.yaml
+  ruta: spec.ingressClassName
+  titulo: Qué controlador lo atiende
+  texto: Un clúster puede tener varios controladores, por ejemplo uno público y otro interno. Este nombre debe calzar con una IngressClass existente.
+  siFalta: Se usa la clase marcada como predeterminada. Aquí no hay ninguna, así que nadie lo atendería.
+
+- archivo: ingress.yaml
+  ruta: spec.tls
+  titulo: Con qué certificado se cifra
+  texto: secretName es el Secret con el certificado y su llave privada. cert-manager lo escribe y Traefik lo lee. El cifrado termina en Traefik; de ahí al pod viaja sin cifrar dentro del clúster.
+  siFalta: Traefik responde con un certificado propio y el navegador muestra una advertencia.
+
+- archivo: ingress.yaml
+  ruta: spec.rules.0.host
+  titulo: Un nombre por aplicación
+  texto: Traefik lee el nombre que pidió el navegador para decidir a dónde enviar. Así muchas aplicaciones comparten la misma IP y el mismo puerto. Los nombres que terminan en .localhost apuntan siempre a tu propia máquina.
+  siFalta: La regla acepta cualquier nombre que llegue.
+
+- archivo: ingress.yaml
+  ruta: spec.rules.0.http.paths
+  titulo: A qué Service se envía
+  texto: Prefix con "/" acepta todas las rutas. El puerto se indica por nombre, igual que en el Service. Si dos rutas calzan, gana la más larga.
+  siFalta: La regla no tendría destino.
+
+- archivo: traefik.yaml
+  ruta: IngressClass/spec.controller
+  titulo: Quién responde por esta clase
+  texto: Une el nombre "traefik" con el programa que la atiende. Kubernetes trae el objeto Ingress, pero ningún controlador; sin uno instalado, los Ingress no hacen nada.
+  siFalta: Es obligatorio. Sin la IngressClass, Traefik no reconocería los Ingress que piden esa clase.
+
+- archivo: traefik.yaml
+  ruta: Deployment/spec.replicas
+  titulo: Dos puertas de entrada
+  texto: Todo el tráfico pasa por aquí. Si hubiera una sola réplica, perder su nodo dejaría sin acceso a todas las aplicaciones a la vez.
+  siFalta: Es 1.
+
+- archivo: traefik.yaml
+  ruta: Deployment/spec.template.spec.topologySpreadConstraints
+  titulo: Una en cada nodo
+  texto: Reparte las réplicas entre nodos. ScheduleAnyway lo trata como preferencia, para que igual arranquen si solo queda un nodo.
+  siFalta: Las dos podrían quedar en el mismo nodo, y la segunda réplica no serviría de mucho.
+
+- archivo: traefik.yaml
+  ruta: Deployment/spec.template.spec.containers.0.args
+  titulo: Toda la configuración de Traefik
+  texto: Lee los Ingress de su clase y abre dos entradas. "web" recibe http y solo redirige; "websecure" recibe https. accesslog deja una línea por petición, que es lo primero que se mira ante un error.
+  siFalta: Traefik no leería los Ingress, y respondería 404 a todo.
+
+- archivo: traefik.yaml
+  ruta: Deployment/spec.template.spec.containers.0.ports
+  titulo: Puertos altos dentro del contenedor
+  texto: Usa 8000 y 8443 porque corre sin ser root, y los puertos menores a 1024 suelen exigir permisos especiales. El Service los publica como 80 y 443.
+  siFalta: El tráfico llegaría igual, pero el Service no podría referirse a los puertos por nombre.
+
+- archivo: traefik.yaml
+  ruta: Deployment/spec.template.spec.containers.0.readinessProbe
+  titulo: Cambiar de versión sin cortar la entrada
+  texto: La réplica nueva espera 5 segundos, tiempo para leer los Ingress antes de recibir visitas. La que se va sigue atendiendo 10 segundos más (requestacceptgracetimeout, en args) mientras los nodos dejan de enviarle tráfico.
+  siFalta: Al reiniciar Traefik bajo carga, sin estos ajustes fallaron 2.789 peticiones. Con ellos, ninguna de 3.921.
+
+- archivo: traefik.yaml
+  ruta: Service/spec.type
+  titulo: La puerta hacia fuera del clúster
+  texto: LoadBalancer pide una dirección externa. En AWS crearía un balanceador que se paga; aquí k3s lo resuelve ocupando los puertos en cada nodo, y k3d los lleva a 8080 y 8443 de tu máquina.
+  siFalta: Es ClusterIP, visible solo dentro del clúster.
+
+- archivo: certificados.yaml
+  ruta: ClusterIssuer/spec
+  titulo: El primer eslabón
+  texto: Un emisor autofirmado no necesita a nadie más. Se usa una sola vez, para crear la autoridad que firmará el resto.
+  siFalta: No habría con qué crear la primera autoridad.
+
+- archivo: certificados.yaml
+  ruta: Certificate/spec.isCA
+  titulo: Una autoridad propia
+  texto: Autoriza a este certificado a firmar otros. Tu navegador no la conoce, y por eso advierte. En un sitio público usarías Let's Encrypt, que necesita un dominio real accesible desde internet.
+  siFalta: Sería un certificado común, y los que firmara no serían válidos.
+
+- archivo: certificados.yaml
+  ruta: Certificate/metadata
+  titulo: En el namespace de cert-manager
+  texto: Un ClusterIssuer sirve a todo el clúster y busca sus llaves en el namespace "cert-manager". El segundo ClusterIssuer del archivo, "bitacora-ca", lee de ahí esta llave para firmar.
+  siFalta: En otro namespace, el emisor no encontraría la llave y quedaría en Ready=False.
+
+- archivo: permisos.yaml
+  ruta: ClusterRole/rules
+  titulo: Leer en todo el clúster
+  texto: Los Ingress y sus Services pueden estar en cualquier namespace, por eso es un ClusterRole. Fíjate en "secrets"; Traefik los necesita por los certificados, pero así puede leer todos los secretos. Es un motivo para tratarlo como pieza crítica.
+  siFalta: Traefik arranca, pero no ve ningún Ingress, y sus registros muestran "forbidden".
+
+- archivo: permisos.yaml
+  ruta: ClusterRoleBinding/subjects
+  titulo: A quién se le da
+  texto: Solo a la cuenta de Traefik. Compáralo con el RoleBinding del lab de Observabilidad, que valía en un único namespace.
+  siFalta: El ClusterRole existiría, pero nadie lo tendría.
+
+- archivo: namespace.yaml
+  ruta: metadata.labels
+  titulo: Las reglas más estrictas
+  texto: La pieza más expuesta del clúster corre sin root y sin permisos extra. Kubernetes rechaza cualquier pod de este namespace que no cumpla.
+  siFalta: Un cambio descuidado podría darle más permisos sin que nadie lo note.

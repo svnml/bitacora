@@ -8,6 +8,8 @@ import type { Accion as AccionD, Estado as EstadoD } from '../simuladores/deploy
 import * as D from '../simuladores/deployment'
 import type { Accion as AccionO, Estado as EstadoO } from '../simuladores/observabilidad'
 import * as O from '../simuladores/observabilidad'
+import type { Accion as AccionI, Estado as EstadoI } from '../simuladores/ingress'
+import * as I from '../simuladores/ingress'
 import type { Fase } from '../simuladores/comun'
 
 /** Todo lo que la terminal puede ver o cambiar de la app. */
@@ -18,6 +20,7 @@ export type Contexto = {
   deployment: { e: EstadoD; enviar: (a: AccionD) => void }
   daemonset: { e: EstadoDS; enviar: (a: AccionDS) => void }
   observabilidad: { e: EstadoO; enviar: (a: AccionO) => void }
+  ingress: { e: EstadoI; enviar: (a: AccionI) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -41,7 +44,8 @@ const AYUDA = [
   'kubectl get pods    maneja el simulador (escribe "kubectl")',
   'publicar            publica una versión; "publicar rota", una con fallas',
   'consulta up         consulta a Prometheus (en Observabilidad)',
-  'fallar agent-0      cambia un objetivo; también: quitar, volver',
+  'fallar agent-0      provoca una falla; "volver agent-0" la arregla',
+  'curl https://...    sigue una petición (en Ingress)',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
   'letra +             agranda la letra; "letra -" la achica',
@@ -62,7 +66,31 @@ const estadoPod: Record<Fase, [string, string]> = {
   lista: ['1/1', 'Running'], iniciando: ['0/1', 'Running'], fallando: ['0/1', 'Running'], terminando: ['1/1', 'Terminating'],
 }
 
-const EN_OBS = ['Este simulador no usa pods. Prueba: consulta up, alertas, fallar agent-0']
+const SIN_PODS: Record<string, string[]> = {
+  observabilidad: ['Este simulador no usa pods. Prueba: consulta up, alertas, fallar agent-0'],
+  ingress: ['Este simulador sigue peticiones. Prueba: curl https://bitacora.localhost, fallar pods'],
+}
+
+function curl(args: string[], c: Contexto): string[] {
+  if (c.lab?.id !== 'ingress') return ['curl es del lab de Ingress: cd ingress/simulador']
+  const url = args.find((a) => !a.startsWith('-')) ?? ''
+  const [, esquema = 'http', nombre] = /^(?:(https?):\/\/)?([^/:]+)/.exec(url) ?? []
+  const host = I.HOSTS.find((h) => h === nombre)
+  if (!host) return [`El simulador conoce estos nombres: ${I.HOSTS.join(', ')}. Ejemplo: curl https://${I.HOSTS[0]}`]
+  const pedido = { esquema: esquema as I.Esquema, host }
+  c.ingress.enviar({ tipo: 'pedir', ...pedido })
+  c.irA('simulador')
+  const r = I.recorrer({ ...c.ingress.e, ...pedido })
+  return [...(r.confiable ? [] : ['Advertencia: el certificado no es de confianza.']), `${r.codigo} ${r.respuesta}`]
+}
+
+function falla(id: string, activa: boolean, c: Contexto): string[] {
+  const f = I.FALLAS.find((x) => x.id === normal(id))
+  if (!f) return [`Fallas: ${I.FALLAS.map((x) => x.id).join(', ')}`]
+  c.ingress.enviar({ tipo: 'falla', id: f.id, activa })
+  c.irA('simulador')
+  return [`${f.nombre}: ${activa ? 'provocada' : 'arreglada'}`]
+}
 
 const CONSULTAS = ['up', 'up == 0', 'count(up)', 'probe_success', 'ALERTS']
 
@@ -89,7 +117,8 @@ function consultar(texto: string, c: Contexto): string[] {
 }
 
 function cambiar(nombre: string, situacion: O.Situacion, c: Contexto): string[] {
-  if (c.lab?.id !== 'observabilidad') return ['Ese comando es del lab de Observabilidad: cd observabilidad/simulador']
+  if (c.lab?.id === 'ingress') return falla(nombre, situacion !== 'responde', c)
+  if (c.lab?.id !== 'observabilidad') return ['Ese comando es de Observabilidad y de Ingress. Abre uno, por ejemplo: cd ingress/simulador']
   const o = c.observabilidad.e.objetivos.find((x) => x.nombre === nombre)
   if (!o) return [`Objetivos: ${c.observabilidad.e.objetivos.map((x) => x.nombre).join(', ')}`]
   if (o.job === 'web' && situacion === 'ausente') return ['La web se vigila con una sonda: si desaparece, la sonda falla. Usa: fallar web']
@@ -99,7 +128,8 @@ function cambiar(nombre: string, situacion: O.Situacion, c: Contexto): string[] 
 }
 
 function kubectl(args: string[], c: Contexto): string[] {
-  if (c.lab?.id === 'observabilidad') return EN_OBS
+  const sinPods = c.lab && SIN_PODS[c.lab.id]
+  if (sinPods) return sinPods
   const [verbo, ...resto] = args
   if (!verbo) return [
     'Comandos del simulador:',
@@ -232,6 +262,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
     case 'sig': case 'siguiente': return mover(1, c)
     case 'ant': case 'anterior': return mover(-1, c)
     case 'kubectl': case 'k': return kubectl(args, c)
+    case 'curl': return curl(args, c)
     case 'consulta': return consultar(resto, c)
     case 'alertas': return consultar('ALERTS', c)
     case 'fallar': return cambiar(resto, 'falla', c)
@@ -239,7 +270,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
     case 'volver': return cambiar(resto, 'responde', c)
     case 'publicar': {
       if (!c.lab) return SIN_LAB
-      if (c.lab.id === 'observabilidad') return EN_OBS
+      if (SIN_PODS[c.lab.id]) return SIN_PODS[c.lab.id]!
       const accion = { tipo: 'publicar', rota: normal(resto) === 'rota' } as const
       c.lab.id === 'daemonset' ? c.daemonset.enviar(accion) : c.deployment.enviar(accion)
       c.irA('simulador')
@@ -269,7 +300,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas
@@ -289,7 +320,8 @@ function opciones(previas: string[], c: Contexto): string[] {
   if (orden === 'crt') return ['on', 'off']
   if (orden === 'publicar') return ['rota']
   if (orden === 'consulta') return CONSULTAS
-  if (['fallar', 'quitar', 'volver'].includes(orden)) return c.observabilidad.e.objetivos.map((o) => o.nombre)
+  if (orden === 'curl') return I.HOSTS.map((h) => `https://${h}`)
+  if (['fallar', 'quitar', 'volver'].includes(orden)) return c.lab?.id === 'ingress' ? I.FALLAS.map((f) => f.id) : c.observabilidad.e.objetivos.map((o) => o.nombre)
   return []
 }
 

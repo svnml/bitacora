@@ -42,6 +42,9 @@ export const labs: Lab[] = [
   armar('observabilidad', 'Observabilidad',
     'Mide los nodos y la web de los otros labs, los muestra en un tablero y avisa cuando algo falla.',
     ['prometheus.yml', 'alertas.yml', 'servidor.yaml', 'permisos.yaml', 'blackbox.yaml', 'grafana.yaml', 'fuentes.yml', 'kustomization.yaml']),
+  armar('ingress', 'Ingress con TLS',
+    'Recibe a los visitantes por HTTPS, con un nombre propio y un certificado que se renueva solo.',
+    ['ingress.yaml', 'traefik.yaml', 'certificados.yaml', 'permisos.yaml', 'namespace.yaml']),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
@@ -56,6 +59,5 @@ export function bloquesDe(lab: Lab, archivo: string): Bloque[] {
 }
 
 export const pendientes = [
-  { titulo: 'Ingress con TLS', resumen: 'Entrada HTTPS al clúster.' },
   { titulo: 'CI/CD', resumen: 'Pruebas, escaneo e imágenes con GitHub Actions.' },
 ]

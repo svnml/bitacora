@@ -7,13 +7,19 @@ metadata:
 servers: 1
 agents: 2
 image: rancher/k3s:v1.37.4-k3s1
+ports:
+  # Entrada del lab de Ingress: http://localhost:8080 y https://localhost:8443.
+  - port: 8080:80
+    nodeFilters: [loadbalancer]
+  - port: 8443:443
+    nodeFilters: [loadbalancer]
 options:
   k3d:
     wait: true
     timeout: 120s
   k3s:
     extraArgs:
-      # El Ingress se verá en su propio lab; sin Traefik ahorramos memoria.
+      # k3s trae Traefik; se apaga porque el lab de Ingress instala el suyo, con todo a la vista.
       - arg: --disable=traefik
         nodeFilters: [server:*]
       # Reserva el nodo de control: las cargas van a los workers.
