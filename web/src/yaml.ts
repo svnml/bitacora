@@ -1,14 +1,19 @@
-import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Node } from 'yaml'
+import { isMap, isScalar, isSeq, LineCounter, parseAllDocuments, type Node } from 'yaml'
 
 export type Rango = { desde: number; hasta: number }
 
-/** Devuelve las líneas (desde 1) que ocupa un campo, por ejemplo "spec.containers.0.image". */
+/**
+ * Devuelve las líneas (desde 1) que ocupa un campo, por ejemplo "spec.containers.0.image".
+ * Si el archivo tiene varios objetos, se antepone su tipo: "Service/spec.ports".
+ */
 export function ubicar(fuente: string, ruta: string): Rango | null {
   const lineas = new LineCounter()
-  let nodo = parseDocument(fuente, { lineCounter: lineas }).contents as Node | null
+  const [, kind, campo] = /^(?:([A-Z]\w+)\/)?(.+)$/.exec(ruta)!
+  const documentos = [...parseAllDocuments(fuente, { lineCounter: lineas })]
+  let nodo = (documentos.find((d) => !kind || d.get('kind') === kind)?.contents ?? null) as Node | null
   let inicio = 0
 
-  for (const paso of ruta.split('.')) {
+  for (const paso of campo!.split('.')) {
     if (isMap(nodo)) {
       const par = nodo.items.find((p) => isScalar(p.key) && String(p.key.value) === paso)
       if (!par) return null

@@ -1,0 +1,26 @@
+groups:
+  - name: bitacora
+    rules:
+      - alert: NodoSinMetricas
+        expr: up{job="nodos"} == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "node-exporter no responde en {{ $labels.nodo }}"
+
+      - alert: FaltaUnNodo
+        expr: count(up{job="nodos"}) < max_over_time(count(up{job="nodos"})[1h:1m]) or absent(up{job="nodos"})
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hay menos nodos entregando métricas que en la última hora"
+
+      - alert: WebCaida
+        expr: probe_success{job="web"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "La web no responde en {{ $labels.instance }}"

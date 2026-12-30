@@ -13,7 +13,7 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>('../../labs/**/*.{yaml,md}', { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>('../../labs/**/*.{yaml,yml,md}', { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
   const fuente = fuentes[`../../labs/${ruta}`]
@@ -39,6 +39,9 @@ export const labs: Lab[] = [
   armar('daemonset', 'DaemonSet',
     'Pone un pod en cada nodo del clúster, también en los que se agreguen después.',
     ['daemonset.yaml', 'service.yaml', 'namespace.yaml']),
+  armar('observabilidad', 'Observabilidad',
+    'Mide los nodos y la web de los otros labs, los muestra en un tablero y avisa cuando algo falla.',
+    ['prometheus.yml', 'alertas.yml', 'servidor.yaml', 'permisos.yaml', 'blackbox.yaml', 'grafana.yaml', 'fuentes.yml', 'kustomization.yaml']),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
@@ -53,7 +56,6 @@ export function bloquesDe(lab: Lab, archivo: string): Bloque[] {
 }
 
 export const pendientes = [
-  { titulo: 'Observabilidad', resumen: 'Prometheus, Grafana y una alerta.' },
   { titulo: 'Ingress con TLS', resumen: 'Entrada HTTPS al clúster.' },
   { titulo: 'CI/CD', resumen: 'Pruebas, escaneo e imágenes con GitHub Actions.' },
 ]

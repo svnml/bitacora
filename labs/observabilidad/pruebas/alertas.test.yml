@@ -1,0 +1,70 @@
+# Simula series de métricas y comprueba qué alertas se activan.
+# Se ejecuta con: make probar-alertas
+rule_files:
+  - ../manifests/alertas.yml
+evaluation_interval: 15s
+
+tests:
+  - name: Un nodo que falla activa NodoSinMetricas después de un minuto, no antes
+    interval: 15s
+    input_series:
+      - series: 'up{job="nodos", nodo="agent-0"}'
+        values: '1x20 0x20'
+      - series: 'up{job="nodos", nodo="agent-1"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 5m45s
+        alertname: NodoSinMetricas
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: NodoSinMetricas
+        exp_alerts:
+          - exp_labels: { severity: warning, job: nodos, nodo: agent-0 }
+            exp_annotations: { summary: node-exporter no responde en agent-0 }
+      - eval_time: 7m
+        alertname: FaltaUnNodo
+        exp_alerts: []
+
+  - name: Un nodo que desaparece no activa NodoSinMetricas, pero sí FaltaUnNodo
+    interval: 15s
+    input_series:
+      - series: 'up{job="nodos", nodo="agent-0"}'
+        values: '1x20 stale'
+      - series: 'up{job="nodos", nodo="agent-1"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: NodoSinMetricas
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: FaltaUnNodo
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: Hay menos nodos entregando métricas que en la última hora }
+
+  - name: Sin ningún nodo también avisa
+    interval: 15s
+    input_series:
+      - series: 'up{job="web", instance="web"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: FaltaUnNodo
+        exp_alerts:
+          - exp_labels: { severity: warning, job: nodos }
+            exp_annotations: { summary: Hay menos nodos entregando métricas que en la última hora }
+
+  - name: Un corte breve de la web no avisa y uno largo sí
+    interval: 15s
+    input_series:
+      - series: 'probe_success{job="web", instance="web"}'
+        values: '1x8 0 0 1x10 0x10'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: WebCaida
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: WebCaida
+        exp_alerts:
+          - exp_labels: { severity: critical, job: web, instance: web }
+            exp_annotations: { summary: La web no responde en web }

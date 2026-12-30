@@ -6,6 +6,8 @@ import type { Accion as AccionDS, Estado as EstadoDS } from '../simuladores/daem
 import * as DS from '../simuladores/daemonset'
 import type { Accion as AccionD, Estado as EstadoD } from '../simuladores/deployment'
 import * as D from '../simuladores/deployment'
+import type { Accion as AccionO, Estado as EstadoO } from '../simuladores/observabilidad'
+import * as O from '../simuladores/observabilidad'
 import type { Fase } from '../simuladores/comun'
 
 /** Todo lo que la terminal puede ver o cambiar de la app. */
@@ -15,6 +17,7 @@ export type Contexto = {
   seleccion: Seleccion | null
   deployment: { e: EstadoD; enviar: (a: AccionD) => void }
   daemonset: { e: EstadoDS; enviar: (a: AccionDS) => void }
+  observabilidad: { e: EstadoO; enviar: (a: AccionO) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -37,6 +40,8 @@ const AYUDA = [
   'sig, ant            bloque siguiente o anterior',
   'kubectl get pods    maneja el simulador (escribe "kubectl")',
   'publicar            publica una versión; "publicar rota", una con fallas',
+  'consulta up         consulta a Prometheus (en Observabilidad)',
+  'fallar agent-0      cambia un objetivo; también: quitar, volver',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
   'letra +             agranda la letra; "letra -" la achica',
@@ -45,7 +50,7 @@ const AYUDA = [
 ]
 
 export const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const campo = (ruta: string) => ruta.split('.').filter((p) => !/^\d+$/.test(p)).at(-1)!
+const campo = (ruta: string) => ruta.replace(/^[A-Z]\w+\//, '').split('.').filter((p) => !/^\d+$/.test(p)).at(-1)!
 const SIN_LAB = ['Primero abre un lab, por ejemplo: cd deployment']
 
 function tabla(filas: string[][]): string[] {
@@ -57,7 +62,44 @@ const estadoPod: Record<Fase, [string, string]> = {
   lista: ['1/1', 'Running'], iniciando: ['0/1', 'Running'], fallando: ['0/1', 'Running'], terminando: ['1/1', 'Terminating'],
 }
 
+const EN_OBS = ['Este simulador no usa pods. Prueba: consulta up, alertas, fallar agent-0']
+
+const CONSULTAS = ['up', 'up == 0', 'count(up)', 'probe_success', 'ALERTS']
+
+function consultar(texto: string, c: Contexto): string[] {
+  if (c.lab?.id !== 'observabilidad') return ['Las consultas son del lab de Observabilidad: cd observabilidad/simulador']
+  const { e } = c.observabilidad
+  const serie = (job: string, nombre: string, f = (_: O.Muestra) => true) => {
+    const filas = e.objetivos.filter((o) => o.job === job && o.muestras.at(-1) !== null && f(o.muestras.at(-1)!))
+      .map((o) => `${nombre}{${job === 'web' ? 'instance' : 'nodo'}="${o.nombre}"}  ${o.muestras.at(-1)}`)
+    return filas.length ? filas : ['(sin resultados)']
+  }
+  switch (texto.replace(/\s+/g, '').toLowerCase()) {
+    case 'up': return serie('nodos', 'up')
+    case 'up==0': return serie('nodos', 'up', (m) => m === 0)
+    // En PromQL, contar cero series no da 0: no da nada.
+    case 'count(up)': return [O.contar(e) ? `{}  ${O.contar(e)}` : '(sin resultados)']
+    case 'probe_success': return serie('web', 'probe_success')
+    case 'alerts': {
+      const filas = e.alertas.filter((a) => a.pasos).map((a) => `ALERTS{alertname="${a.nombre}", alertstate="${O.estadoDe(e, a) === 'activa' ? 'firing' : 'pending'}"}  1`)
+      return filas.length ? filas : ['(sin resultados)']
+    }
+    default: return [`El simulador solo conoce estas consultas: ${CONSULTAS.join(' | ')}`]
+  }
+}
+
+function cambiar(nombre: string, situacion: O.Situacion, c: Contexto): string[] {
+  if (c.lab?.id !== 'observabilidad') return ['Ese comando es del lab de Observabilidad: cd observabilidad/simulador']
+  const o = c.observabilidad.e.objetivos.find((x) => x.nombre === nombre)
+  if (!o) return [`Objetivos: ${c.observabilidad.e.objetivos.map((x) => x.nombre).join(', ')}`]
+  if (o.job === 'web' && situacion === 'ausente') return ['La web se vigila con una sonda: si desaparece, la sonda falla. Usa: fallar web']
+  c.observabilidad.enviar({ tipo: 'cambiar', nombre, situacion })
+  c.irA('simulador')
+  return [`${nombre}: ${{ responde: 'vuelve a responder', falla: 'dejó de responder', ausente: 'desapareció' }[situacion]}`]
+}
+
 function kubectl(args: string[], c: Contexto): string[] {
+  if (c.lab?.id === 'observabilidad') return EN_OBS
   const [verbo, ...resto] = args
   if (!verbo) return [
     'Comandos del simulador:',
@@ -190,8 +232,14 @@ export function ejecutar(linea: string, c: Contexto): string[] {
     case 'sig': case 'siguiente': return mover(1, c)
     case 'ant': case 'anterior': return mover(-1, c)
     case 'kubectl': case 'k': return kubectl(args, c)
+    case 'consulta': return consultar(resto, c)
+    case 'alertas': return consultar('ALERTS', c)
+    case 'fallar': return cambiar(resto, 'falla', c)
+    case 'quitar': return cambiar(resto, 'ausente', c)
+    case 'volver': return cambiar(resto, 'responde', c)
     case 'publicar': {
       if (!c.lab) return SIN_LAB
+      if (c.lab.id === 'observabilidad') return EN_OBS
       const accion = { tipo: 'publicar', rota: normal(resto) === 'rota' } as const
       c.lab.id === 'daemonset' ? c.daemonset.enviar(accion) : c.deployment.enviar(accion)
       c.irA('simulador')
@@ -221,7 +269,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas
@@ -240,6 +288,8 @@ function opciones(previas: string[], c: Contexto): string[] {
   if (orden === 'ir') return secciones.map((s) => s.id)
   if (orden === 'crt') return ['on', 'off']
   if (orden === 'publicar') return ['rota']
+  if (orden === 'consulta') return CONSULTAS
+  if (['fallar', 'quitar', 'volver'].includes(orden)) return c.observabilidad.e.objetivos.map((o) => o.nombre)
   return []
 }
 

@@ -6,7 +6,8 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 |---|---|
 | [Deployment](labs/deployment/README.md) | Ready |
 | [DaemonSet](labs/daemonset/README.md) | Ready |
-| Observability, Ingress with TLS, CI/CD | Planned |
+| [Observability](labs/observabilidad/README.md) | Ready |
+| Ingress with TLS, CI/CD | Planned |
 
 ## Run it
 
@@ -21,7 +22,9 @@ On a local three-node cluster (Docker, [k3d](https://k3d.io), kubectl):
 ```bash
 make arriba   # create cluster, build image, deploy
 make abrir    # http://localhost:8088
-make desplegar LAB=daemonset   # deploy another lab
+make desplegar LAB=daemonset        # deploy another lab
+make desplegar LAB=observabilidad   # Prometheus and Grafana, watches the other two
+make probar-alertas                 # unit-test the alert rules, no cluster needed
 make abajo    # delete the cluster
 ```
 

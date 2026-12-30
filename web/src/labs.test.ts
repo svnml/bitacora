@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
+import { parseAllDocuments } from 'yaml'
 import { labs } from './labs'
 import { capitulo, secciones } from './secciones'
 import { colorear, ubicar } from './yaml'
@@ -24,6 +24,9 @@ describe('ubicar', () => {
     expect(ubicar(fuente, 'a.c')).toEqual({ desde: 3, hasta: 6 })
     expect(ubicar(fuente, 'a.c.0')).toEqual({ desde: 4, hasta: 5 })
     expect(ubicar(fuente, 'a.zzz')).toBeNull()
+    const varios = 'kind: Role\nx: 1\n---\nkind: Service\nx: 2\n'
+    expect(ubicar(varios, 'Service/x')).toEqual({ desde: 5, hasta: 5 })
+    expect(ubicar(varios, 'Pod/x')).toBeNull()
   })
 })
 
@@ -32,13 +35,17 @@ it('colorear no pierde texto', () => {
     for (const linea of f.fuente.split('\n')) expect(colorear(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
-it.each(labs)('en $id, el Service y las etiquetas calzan con los pods', (lab) => {
-  const objetos = lab.archivos.map((f) => parse(f.fuente))
-  const carga = objetos.find((o) => o.spec?.template), servicio = objetos.find((o) => o.kind === 'Service')
-  const etiquetas = carga.spec.template.metadata.labels
-  expect(etiquetas).toMatchObject(servicio.spec.selector)
-  expect(etiquetas).toMatchObject(carga.spec.selector.matchLabels)
-  expect(carga.spec.template.spec.containers[0].ports.map((p: { name: string }) => p.name)).toContain(servicio.spec.ports[0].targetPort)
+it.each(labs)('en $id, cada Service calza con los pods de su carga', (lab) => {
+  const objetos = lab.archivos.flatMap((f) => parseAllDocuments(f.fuente).map((d) => d.toJS()))
+  const cargas = objetos.filter((o) => o.spec?.template), servicios = objetos.filter((o) => o.kind === 'Service')
+  expect(servicios.length).toBeGreaterThan(0)
+  for (const s of servicios) {
+    const carga = cargas.find((c) => c.metadata.name === s.metadata.name)
+    const etiquetas = carga.spec.template.metadata.labels
+    expect(etiquetas).toMatchObject(s.spec.selector)
+    expect(etiquetas).toMatchObject(carga.spec.selector.matchLabels)
+    expect(carga.spec.template.spec.containers[0].ports.map((p: { name: string }) => p.name)).toContain(s.spec.ports[0].targetPort)
+  }
 })
 
 it.each(labs)('la guía de $id tiene todos los capítulos y no pierde ninguno', (lab) => {

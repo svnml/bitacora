@@ -9,8 +9,10 @@ import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
 import { useReloj } from './simuladores/comun'
 import * as DS from './simuladores/daemonset'
 import * as D from './simuladores/deployment'
+import * as O from './simuladores/observabilidad'
 import { VistaDaemonSet } from './simuladores/VistaDaemonSet'
 import { VistaDeployment } from './simuladores/VistaDeployment'
+import { VistaObservabilidad } from './simuladores/VistaObservabilidad'
 import { Terminal } from './terminal/Terminal'
 import './estilos.css'
 
@@ -110,6 +112,9 @@ function App() {
 
   const [d, enviarD] = useReducer(D.reducir, null, D.inicial)
   const [ds, enviarDS] = useReducer(DS.reducir, null, DS.inicial)
+  const [o, enviarO] = useReducer(O.reducir, null, O.inicial)
+  // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
+  useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
   useReloj(DS.estable(ds), useCallback(() => enviarDS({ tipo: 'paso' }), []))
 
@@ -141,8 +146,10 @@ function App() {
         <main className="pagina" ref={pagina} tabIndex={-1} data-fija={seccion?.id === 'codigo'}>
           {lab && seccion && seleccion ? (
             <>
-              {seccion.id === 'simulador' && (lab.id === 'daemonset'
-                ? <VistaDaemonSet e={ds} enviar={enviarDS} /> : <VistaDeployment e={d} enviar={enviarD} />)}
+              {seccion.id === 'simulador' && (
+                lab.id === 'daemonset' ? <VistaDaemonSet e={ds} enviar={enviarDS} />
+                : lab.id === 'observabilidad' ? <VistaObservabilidad e={o} enviar={enviarO} />
+                : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
               {sigue && <p className="sigue">Sigue con: <Link to={rutaDe(lab.id, sigue.id)}>{sigue.nombre}</Link></p>}
@@ -156,6 +163,7 @@ function App() {
           lab, seccion: seccion?.id ?? null, seleccion, efecto, brillo,
           deployment: { e: d, enviar: enviarD },
           daemonset: { e: ds, enviar: enviarDS },
+          observabilidad: { e: o, enviar: enviarO },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

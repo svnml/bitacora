@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - permisos.yaml
+  - servidor.yaml
+  - blackbox.yaml
+  - grafana.yaml
+
+configMapGenerator:
+  - name: prometheus-config
+    namespace: observabilidad
+    files: [prometheus.yml, alertas.yml]
+  - name: grafana-fuentes
+    namespace: observabilidad
+    files: [fuentes.yml]
+  - name: grafana-tableros
+    namespace: observabilidad
+    files: [tableros.yml, tablero.json]

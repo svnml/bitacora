@@ -1,0 +1,177 @@
+# Explicaciones del código. Cada "ruta" apunta a un campo real del archivo:
+# la web calcula las líneas sola y una prueba falla si la ruta deja de existir.
+# En archivos con varios objetos se antepone el tipo, por ejemplo "Role/rules".
+
+- archivo: prometheus.yml
+  ruta: global
+  titulo: Cada cuánto medir y evaluar
+  texto: scrape_interval es cada cuánto Prometheus va a buscar métricas; evaluation_interval, cada cuánto revisa las alertas. Un problema más corto que 15 segundos puede pasar inadvertido.
+  siFalta: Ambos valen 1 minuto. Bajarlos da más detalle, pero multiplica los datos guardados y, en un servicio pagado por muestra, el costo.
+
+- archivo: prometheus.yml
+  ruta: rule_files
+  titulo: Dónde están las alertas
+  texto: Las reglas van en un archivo aparte, para revisarlas y probarlas por separado con promtool.
+  siFalta: Prometheus mide igual, pero ninguna alerta existe. No da ningún error.
+
+- archivo: prometheus.yml
+  ruta: scrape_configs.0
+  titulo: Vigilar los nodos
+  texto: Prometheus va a buscar las métricas (modelo pull). Por eso sabe cuándo algo no responde, y lo anota en una métrica propia llamada up, con 1 si respondió y 0 si no.
+  siFalta: No habría métricas de los nodos.
+
+- archivo: prometheus.yml
+  ruta: scrape_configs.0.kubernetes_sd_configs
+  titulo: Descubrir los pods solo
+  texto: Le pregunta a la API de Kubernetes qué pods hay en "monitoreo". Si agregas un nodo, su node-exporter aparece aquí sin tocar nada. Requiere el permiso de permisos.yaml.
+  siFalta: Tendrías que escribir cada IP a mano y corregirla cada vez que cambie.
+
+- archivo: prometheus.yml
+  ruta: scrape_configs.0.relabel_configs
+  titulo: Elegir y etiquetar
+  texto: La primera regla conserva solo los pods de node-exporter y su puerto "metrics". La segunda copia el nombre del nodo a la etiqueta "nodo", para leer "agent-0" y no una IP.
+  siFalta: Consultaría todos los puertos de todos los pods del namespace, y en los gráficos verías solo direcciones IP.
+
+- archivo: prometheus.yml
+  ruta: scrape_configs.1
+  titulo: Vigilar la web desde fuera
+  texto: La web no publica métricas, así que se prueba como lo haría un usuario. blackbox hace la petición e informa si funcionó y cuánto tardó.
+  siFalta: Podrías tener todos los nodos sanos y la web caída sin enterarte.
+
+- archivo: prometheus.yml
+  ruta: scrape_configs.1.relabel_configs
+  titulo: El intercambio de direcciones
+  texto: Es el truco clásico de blackbox. La dirección de la web pasa a ser un parámetro, se guarda como "instance", y la consulta se envía a blackbox en su lugar.
+  siFalta: Prometheus pediría /probe directamente a la web, que no sabe responder eso.
+
+- archivo: alertas.yml
+  ruta: groups.0.rules.0
+  titulo: Un nodo no responde
+  texto: up vale 0 cuando Prometheus conoce el objetivo, pero no logra leerlo. Aparece una alerta por cada nodo afectado.
+  siFalta: Verías un hueco en el gráfico, si alguien lo está mirando.
+
+- archivo: alertas.yml
+  ruta: groups.0.rules.0.for
+  titulo: Esperar antes de avisar
+  texto: La condición debe mantenerse 1 minuto. Mientras tanto la alerta está "pendiente". Evita avisos por un reinicio o un corte de segundos.
+  siFalta: Avisa con la primera medición mala. Muchas alertas falsas terminan en que nadie las mira.
+
+- archivo: alertas.yml
+  ruta: groups.0.rules.1
+  titulo: Un nodo desapareció
+  texto: Si el pod deja de existir, Prometheus lo olvida y up no vale 0, sino que no existe. Por eso se compara la cantidad actual con la mayor de la última hora. absent cubre el caso en que no queda ninguno.
+  siFalta: Perderías un nodo completo sin ninguna alerta. Es una de las trampas más comunes de Prometheus.
+
+- archivo: alertas.yml
+  ruta: groups.0.rules.2
+  titulo: La web no responde
+  texto: Usa probe_success, no up. Aquí up solo dice que blackbox contestó, y seguiría en 1 aunque la web esté caída. Es critical porque afecta a usuarios.
+  siFalta: Te enterarías por un cliente.
+
+- archivo: alertas.yml
+  ruta: groups.0.rules.2.annotations
+  titulo: El mensaje para quien está de turno
+  texto: Las llaves dobles insertan etiquetas de la alerta. En un equipo real conviene agregar además un enlace a los pasos para resolverla.
+  siFalta: Llega solo el nombre de la alerta, y hay que adivinar dónde está el problema.
+
+- archivo: servidor.yaml
+  ruta: Deployment/spec.replicas
+  titulo: Una sola réplica
+  texto: Cada Prometheus guarda sus propios datos. Dos réplicas no se reparten el trabajo; ambas miden todo por separado. Eso sirve como respaldo, no para escalar.
+  siFalta: También es 1.
+
+- archivo: servidor.yaml
+  ruta: Deployment/spec.template.spec.serviceAccountName
+  titulo: Con qué identidad consulta la API
+  texto: A diferencia de los otros labs, este pod sí necesita hablar con la API de Kubernetes, para descubrir los pods. Usa una cuenta propia con un único permiso.
+  siFalta: Usa la cuenta "default", que no tiene permisos. No descubriría ningún nodo.
+
+- archivo: servidor.yaml
+  ruta: Deployment/spec.template.spec.containers.0.args
+  titulo: Dónde guarda y por cuánto tiempo
+  texto: Conserva 6 horas o 400 MB, lo que ocurra primero. Alcanza para estudiar y no llena el disco.
+  siFalta: Guarda 15 días sin límite de tamaño, y podría llenar el volumen.
+
+- archivo: servidor.yaml
+  ruta: Deployment/spec.template.spec.containers.0.resources
+  titulo: La memoria crece con las series
+  texto: Lo que más pesa en Prometheus es la cantidad de series distintas. Una etiqueta con valores únicos, como un ID de usuario, puede crear millones y terminar en OOMKilled.
+  siFalta: Un aumento de series podría dejar sin memoria a todo el nodo.
+
+- archivo: servidor.yaml
+  ruta: Deployment/spec.template.spec.volumes
+  titulo: Configuración y datos
+  texto: La configuración viene de un ConfigMap. Los datos van a un emptyDir y se pierden si el pod se recrea. En producción se usa un PersistentVolume o se envían a un almacenamiento remoto.
+  siFalta: Prometheus no tendría configuración ni dónde escribir, porque el disco es de solo lectura.
+
+- archivo: servidor.yaml
+  ruta: Service/spec
+  titulo: Un nombre estable para Grafana
+  texto: Grafana lo encuentra como "prometheus:9090" porque están en el mismo namespace.
+  siFalta: Grafana necesitaría la IP del pod, que cambia cada vez que se recrea.
+
+- archivo: permisos.yaml
+  ruta: ServiceAccount/metadata
+  titulo: La identidad de Prometheus
+  texto: Vive en el mismo namespace que el pod que la usa.
+  siFalta: El pod no se crearía, porque pide una cuenta que no existe.
+
+- archivo: permisos.yaml
+  ruta: Role/metadata
+  titulo: El permiso vive donde están los pods
+  texto: Un Role vale solo en su namespace. Está en "monitoreo", donde corre node-exporter, y no en "observabilidad", donde corre Prometheus. Confundirlos es un error fácil de cometer.
+  siFalta: Con un ClusterRole y un ClusterRoleBinding funcionaría, pero Prometheus vería los pods de todo el clúster.
+
+- archivo: permisos.yaml
+  ruta: Role/rules
+  titulo: Solo mirar pods
+  texto: get, list y watch permiten leer y enterarse de cambios. No puede crear, borrar ni leer secretos.
+  siFalta: Los registros de Prometheus mostrarían "pods is forbidden", y no habría ningún nodo que vigilar.
+
+- archivo: permisos.yaml
+  ruta: RoleBinding/subjects
+  titulo: A quién se le da el permiso
+  texto: Une el Role con la cuenta de otro namespace. Por eso el sujeto indica "observabilidad" aunque el RoleBinding esté en "monitoreo".
+  siFalta: El Role existiría, pero nadie lo tendría.
+
+- archivo: blackbox.yaml
+  ruta: Deployment/spec.template.spec.containers.0.image
+  titulo: Un usuario de prueba
+  texto: Recibe una dirección, hace la petición y devuelve el resultado como métricas. Trae de fábrica el módulo http_2xx, que da por buena cualquier respuesta 2xx.
+  siFalta: Es obligatoria.
+
+- archivo: blackbox.yaml
+  ruta: Service/spec
+  titulo: A dónde consulta Prometheus
+  texto: Es el "blackbox:9115" que aparece en prometheus.yml. Como corre dentro del clúster, prueba la red interna. Para medir lo que ve un cliente habría que ponerlo fuera.
+  siFalta: Prometheus no lo encontraría, y up del job web valdría 0.
+
+- archivo: grafana.yaml
+  ruta: Deployment/spec.template.spec.containers.0.env
+  titulo: Entrar sin contraseña, solo para mirar
+  texto: Cualquiera entra como Viewer, y no se crea el usuario admin, así no hay una clave por defecto. Es razonable solo porque está en tu máquina. En una empresa se usa el inicio de sesión corporativo.
+  siFalta: Grafana crea el usuario admin con la clave admin, un descuido que se encuentra en internet a diario.
+
+- archivo: grafana.yaml
+  ruta: Deployment/spec.template.spec.volumes
+  titulo: Tableros como código
+  texto: La fuente de datos y el tablero vienen de ConfigMaps. Si el pod se recrea, vuelven a aparecer iguales. Los cambios se hacen en Git y no con el mouse.
+  siFalta: Tendrías que rearmar el tablero a mano cada vez que se pierda el pod.
+
+- archivo: fuentes.yml
+  ruta: datasources.0
+  titulo: De dónde lee Grafana
+  texto: Grafana no guarda métricas; las pide a Prometheus cada vez. El uid fijo permite que el tablero lo encuentre en cualquier instalación.
+  siFalta: Los paneles aparecerían vacíos, con un error de fuente no encontrada.
+
+- archivo: kustomization.yaml
+  ruta: resources
+  titulo: Qué se aplica
+  texto: Con "kubectl apply -k" se aplica todo junto. No se usa el campo "namespace" de kustomize a propósito, porque movería también el Role de "monitoreo" y Prometheus quedaría sin permiso.
+  siFalta: kustomize no incluiría esos archivos, aunque estén en la carpeta.
+
+- archivo: kustomization.yaml
+  ruta: configMapGenerator
+  titulo: Un nombre nuevo en cada cambio
+  texto: Crea los ConfigMaps a partir de archivos normales y les agrega un código según su contenido. Si cambias una alerta, cambia el nombre, cambia el Deployment y empieza un despliegue solo.
+  siFalta: Con un ConfigMap de nombre fijo, el archivo se actualiza en el pod, pero Prometheus sigue con la configuración antigua hasta que alguien lo recargue.

@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { bloquesDe, labs } from '../labs'
 import * as DS from '../simuladores/daemonset'
 import * as D from '../simuladores/deployment'
+import * as O from '../simuladores/observabilidad'
 import { completar, ejecutar, type Contexto } from './comandos'
 
 let c: Contexto
@@ -9,7 +10,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -65,7 +66,7 @@ it('completa con Tab', () => {
   expect(completar('exp', c)).toEqual({ linea: 'explica ', opciones: [] })
   expect(completar('cd da', c).linea).toBe('cd daemonset ')
   expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
-  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'crt'])
+  expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'consulta', 'crt'])
   expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
 })
 
@@ -80,4 +81,16 @@ it('cambia el tamaño de letra sin pasarse de los extremos', () => {
   c.letra = 5; expect(ejecutar('letra +', c)[0]).toContain('máximo')
   c.letra = 1; expect(ejecutar('letra -', c)[0]).toContain('mínimo')
   expect(c.ponerLetra).toHaveBeenCalledTimes(1)
+})
+
+it('en observabilidad consulta y cambia objetivos', () => {
+  expect(ejecutar('consulta up', c)[0]).toContain('cd observabilidad')
+  en('observabilidad')
+  expect(ejecutar('consulta up', c)).toHaveLength(3)
+  expect(ejecutar('consulta up == 0', c)).toEqual(['(sin resultados)'])
+  expect(ejecutar('consulta count(up)', c)).toEqual(['{}  3'])
+  ejecutar('quitar agent-1', c)
+  expect(c.observabilidad.enviar).toHaveBeenLastCalledWith({ tipo: 'cambiar', nombre: 'agent-1', situacion: 'ausente' })
+  expect(ejecutar('quitar web', c)[0]).toContain('fallar web')
+  expect(ejecutar('kubectl get pods', c)[0]).toContain('no usa pods')
 })
