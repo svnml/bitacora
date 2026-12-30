@@ -8,10 +8,10 @@ let c: Contexto
 const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
-    lab, seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true,
+    lab, seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
     deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() },
     abrir: vi.fn(), secciones: () => (lab ? ['Cómo ejecutarlo', 'Preguntas de entrevista'] : []),
-    irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), limpiar: vi.fn(),
+    irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
 }
 beforeEach(() => en('deployment'))
@@ -64,4 +64,10 @@ it('completa con Tab', () => {
   expect(completar('explica liven', c).linea).toBe('explica livenessProbe ')
   expect(completar('c', c).opciones).toEqual(['cd', 'cat', 'crt'])
   expect(completar('kubectl scale deployment web ', c).linea).toBe('kubectl scale deployment web --replicas=')
+})
+
+it('ajusta el brillo solo dentro del rango', () => {
+  ejecutar('brillo 8', c); expect(c.ponerBrillo).toHaveBeenLastCalledWith(8)
+  for (const o of ['brillo', 'brillo 0', 'brillo 11', 'brillo x']) expect(ejecutar(o, c)[0]).toContain('de 1 a 10')
+  expect(c.ponerBrillo).toHaveBeenCalledTimes(1)
 })

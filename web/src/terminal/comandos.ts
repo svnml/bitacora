@@ -1,5 +1,6 @@
 import { bloquesDe, labs, type Lab } from '../labs'
 import type { Seleccion } from '../Codigo'
+import { BRILLO_MAX } from '../Controles'
 import type { Accion as AccionDS, Estado as EstadoDS } from '../simuladores/daemonset'
 import * as DS from '../simuladores/daemonset'
 import type { Accion as AccionD, Estado as EstadoD } from '../simuladores/deployment'
@@ -13,11 +14,13 @@ export type Contexto = {
   deployment: { e: EstadoD; enviar: (a: AccionD) => void }
   daemonset: { e: EstadoDS; enviar: (a: AccionDS) => void }
   efecto: boolean
+  brillo: number
   abrir: (id: string | null) => void
   secciones: () => string[]
   irA: (titulo: string) => void
   elegir: (s: Seleccion) => void
   ponerEfecto: (si: boolean) => void
+  ponerBrillo: (n: number) => void
   limpiar: () => void
 }
 
@@ -30,7 +33,8 @@ const AYUDA = [
   'sig, ant            bloque siguiente o anterior',
   'kubectl get pods    maneja el simulador (escribe "kubectl")',
   'publicar            publica una versión; "publicar rota", una con fallas',
-  'crt off             apaga el efecto de pantalla; "crt on" lo enciende',
+  'crt off             apaga los píxeles; "crt on" los enciende',
+  'brillo 8            ajusta el brillo, de 1 a 10',
   'limpiar             borra la terminal',
   'Tab completa. Flecha arriba repite comandos anteriores.',
 ]
@@ -187,12 +191,18 @@ export function ejecutar(linea: string, c: Contexto): string[] {
       c.ponerEfecto(resto === 'on')
       return []
     }
+    case 'brillo': {
+      const n = Number(resto)
+      if (!resto || !Number.isInteger(n) || n < 1 || n > BRILLO_MAX) return [`El brillo está en ${c.brillo}. Usa un número de 1 a ${BRILLO_MAX}, por ejemplo: brillo 8`]
+      c.ponerBrillo(n)
+      return []
+    }
     case 'limpiar': case 'clear': c.limpiar(); return []
     default: return [`No existe el comando "${orden}". Escribe "ayuda" para ver la lista.`]
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'crt', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'crt', 'brillo', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas

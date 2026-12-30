@@ -25,16 +25,66 @@ button:disabled { cursor: default; color: var(--tenue); }
 :focus-visible { outline: 2px solid var(--brillo); outline-offset: 2px; }
 ::selection { background: var(--verde); color: var(--negro); text-shadow: none; }
 
-/* El aparato */
-.monitor { height: 100dvh; padding: 10px; background: linear-gradient(#2b2c28, #131411); }
+/* El aparato: plástico beige, algo amarillento, iluminado desde arriba. */
+.monitor {
+  --plastico: #d2c5a0;
+  height: 100dvh; display: flex; flex-direction: column; padding: 22px 26px 0;
+  background: linear-gradient(#e2d7b6, var(--plastico) 12%, #c6b88f 88%, #a99b74);
+  box-shadow: inset 0 2px 0 #f1e9d0, inset 3px 0 3px -1px #eee4c6, inset -3px 0 4px -1px #978a66;
+}
 .recorte { position: absolute; width: 0; height: 0; }
+/* El plástico baja en ángulo hasta el vidrio: cada lado recibe distinta luz. */
+.hueco {
+  flex: 1; min-height: 0; border: 16px solid; border-color: #8d8160 #b5a881 #dccfa9 #a3966f; border-radius: 12px;
+  background: linear-gradient(#1c1b16, #35332a); box-shadow: 0 0 0 1px #9b8e69, 0 2px 0 1px #efe6ca;
+}
 .tubo {
   position: relative; height: 100%; display: flex; flex-direction: column;
   padding: clamp(14px, 2.4vh, 26px) clamp(16px, 2.6vw, 40px);
   background: radial-gradient(ellipse at center, #041208, var(--negro) 75%);
   clip-path: url(#tubo);
-  animation: encender 0.5s steps(12) both;
 }
+.tubo[data-encendido='true'] { animation: encender 0.5s steps(12) backwards; }
+.tubo[data-encendido='false'] { background: radial-gradient(ellipse at 40% 25%, #23261f, #0d0f0c 70%); }
+.tubo[data-encendido='false'] > * { visibility: hidden; }
+.tubo[data-encendido='false']::before { display: none; }
+
+/* Panel frontal */
+.panel {
+  flex: none; height: 74px; display: flex; align-items: center; gap: 26px; padding: 0 10px;
+  color: #5b5136; font: 700 12px/1 Arial, Helvetica, sans-serif;
+}
+.panel :focus-visible { outline-color: #2b2616; }
+.placa { padding: 7px 12px; border-radius: 2px; background: linear-gradient(#4a4738, #2f2d23); color: #ded3b0; font-size: 15px; box-shadow: inset 0 1px 2px #17160f, 0 1px 0 #efe6ca; }
+/* Endiduras de ventilación: borde superior en sombra, inferior con luz. */
+.ranuras {
+  flex: 1; height: 38px; margin: 0 14px;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, #efe6ca 9px 10px, #3a3524 10px 14px, #857a59 14px 15px);
+  mask: linear-gradient(#000 0 0); border-radius: 3px;
+}
+.control { display: grid; justify-items: center; gap: 5px; cursor: pointer; }
+.perilla { position: relative; width: 40px; height: 40px; display: grid; place-items: center; }
+/* Marcas impresas alrededor de la perilla, sin la zona inferior. */
+.perilla::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-conic-gradient(from -136deg, #5b5136 0 3deg, transparent 3deg 30deg);
+  mask: radial-gradient(circle, transparent 17px, #000 17.5px), conic-gradient(from 140deg, transparent 80deg, #000 0); mask-composite: intersect;
+}
+.perilla-tapa { position: relative; width: 30px; height: 30px; border-radius: 50%; background: repeating-conic-gradient(#3b382c 0 9deg, #57533f 9deg 18deg); box-shadow: 0 3px 4px #6f6444; }
+.perilla-tapa::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: #46422f; }
+.perilla-tapa::after { content: ''; position: absolute; left: 14px; top: 2px; width: 2px; height: 11px; background: #f1e9d0; }
+.perilla input, .interruptor input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.perilla:focus-within, .interruptor:focus-within { outline: 0 solid #2b2616; }
+.perilla:has(:focus-visible), .interruptor:has(:focus-visible) { outline-width: 2px; outline-offset: 2px; }
+.interruptor { position: relative; width: 44px; height: 24px; margin: 8px 0; padding: 3px; border-radius: 3px; background: #2f2c1f; box-shadow: inset 0 2px 3px #000, 0 1px 0 #efe6ca; }
+.interruptor-tecla { display: block; width: 19px; height: 18px; border-radius: 2px; background: linear-gradient(90deg, #8f8464, #6b6147); }
+.interruptor input:checked + .interruptor-tecla { transform: translateX(19px); background: linear-gradient(90deg, #e6dbba, #b9ac86); }
+.luz { width: 11px; height: 11px; border-radius: 50%; background: #3b4a2f; box-shadow: inset 0 1px 2px #000, 0 1px 0 #efe6ca; }
+.luz[data-encendida='true'] { background: #6bff7f; box-shadow: 0 0 8px #3bdc55, inset 0 0 2px #0d5a1c; }
+.encendido { width: 46px; height: 46px; margin-left: -10px; border: 0; border-radius: 5px; background: linear-gradient(#e9dfc0, #bfb189); box-shadow: 0 0 0 2px #7d7150, 0 4px 3px 1px #8b7f5c, inset 0 1px 0 #fbf5e2; }
+.encendido[aria-pressed='true'] { background: linear-gradient(#b9ac86, #cfc29c); box-shadow: 0 0 0 2px #7d7150, inset 0 3px 4px #857a59; }
+.encendido svg { display: block; width: 22px; margin: auto; fill: none; stroke: #4c432b; stroke-width: 2; }
+
 /* La rejilla quita luz, así que con el efecto el fósforo se enciende más para compensar. */
 [data-efecto='true'] { --verde: #4dff7c; --brillo: #d6ffde; --tenue: #2fc75c; --apagado: #126b2d; }
 [data-efecto='true'] .tubo { text-shadow: 0 0 1px rgb(77 255 124 / 0.9), 0 0 10px rgb(51 240 101 / 0.6); }
@@ -55,17 +105,15 @@ button:disabled { cursor: default; color: var(--tenue); }
 @keyframes refrescar { from { transform: translateY(-100%); } to { transform: translateY(460%); } }
 @keyframes encender {
   0% { transform: scale(1, 0.004); filter: brightness(6); }
-  60% { transform: scale(1, 1); filter: brightness(2); }
-  100% { transform: none; filter: none; }
+  60% { transform: none; filter: brightness(2); }
 }
 
 .barra { flex: none; display: flex; flex-wrap: wrap; gap: 0 0.5rem; padding: 0 0.4rem 0.4rem; border-bottom: 2px solid var(--tenue); }
-.barra a, .barra button { border: 0; padding: 0 0.4rem; color: inherit; text-decoration: none; }
-.barra button { margin-left: auto; }
+.barra a { padding: 0 0.4rem; color: inherit; text-decoration: none; }
 .pagina { flex: 1; min-height: 0; overflow-y: auto; padding: 0 0.8rem 2rem 0.4rem; outline: none; scrollbar-color: var(--tenue) transparent; }
 
 /* Video inverso para lo que se señala o está elegido. */
-.barra a:hover, .barra button:hover, .barra a[aria-current='page'], .indice a:hover, .indice a:focus-visible,
+.barra a:hover, .barra a[aria-current='page'], .indice a:hover, .indice a:focus-visible,
 .sim-controles button:hover:not(:disabled), .pasos button:hover:not(:disabled), .archivos button:hover,
 .archivos button[aria-pressed='true'], .linea[data-activa='true'] {
   background: var(--verde); color: var(--negro); text-shadow: none;
@@ -164,7 +212,10 @@ button:disabled { cursor: default; color: var(--tenue); }
 
 @media (max-width: 900px) {
   :root { font-size: 20px; }
-  .monitor { padding: 4px; }
+  .monitor { padding: 8px 8px 0; }
+  .hueco { border-width: 7px; border-radius: 8px; }
+  .panel { height: 62px; gap: 18px; padding: 0 6px; }
+  .ranuras { margin: 0; }
   .tubo { padding: 14px 12px; }
   .sim-tablero, .codigo-partes, .indice li > a, .indice li.pendiente { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .indice li > a, .indice li.pendiente { gap: 0; }

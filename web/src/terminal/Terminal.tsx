@@ -24,6 +24,7 @@ export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) 
   useEffect(() => {
     const alTeclear = (ev: KeyboardEvent) => {
       if (ev.key.length !== 1 || ev.key === ' ' || ev.ctrlKey || ev.metaKey || ev.altKey) return
+      if (campo.current?.closest('[inert]')) return
       campo.current?.focus({ preventScroll: true })
     }
     window.addEventListener('keydown', alTeclear)

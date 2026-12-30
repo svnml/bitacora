@@ -12,9 +12,9 @@ beforeEach(() => {
   const lab = labs[0]!
   // StrictMode repite las actualizaciones de estado, igual que en la app.
   render(<StrictMode><Terminal contexto={{
-    lab, seleccion: { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, abrir,
+    lab, seleccion: { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6, abrir,
     deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() },
-    secciones: () => [], irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(),
+    secciones: () => [], irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(),
   }} /></StrictMode>)
 })
 afterEach(cleanup)
