@@ -71,7 +71,7 @@ function App() {
       <svg className="recorte" aria-hidden="true"><clipPath id="tubo" clipPathUnits="objectBoundingBox">
         <path d="M.03 .012Q.5 -.004 .97 .012Q.989 .013 .991 .035Q1.003 .5 .991 .965Q.989 .987 .97 .988Q.5 1.004 .03 .988Q.011 .987 .009 .965Q-.003 .5 .009 .035Q.011 .013 .03 .012Z" />
       </clipPath></svg>
-      <div className="hueco">
+      <div className="hueco" data-encendido={encendido}><div className="sombra" aria-hidden="true"><i /></div><div className="goma">
       <div className="tubo" data-encendido={encendido} inert={!encendido} style={{ filter: `brightness(${0.52 + brillo * 0.08})` }}>
         <nav className="barra" aria-label="Labs">
           <NavLink to="/" end>Inicio</NavLink>
@@ -109,7 +109,7 @@ function App() {
           brillo, ponerBrillo: setBrillo,
         }} />
       </div>
-      </div>
+      </div></div>
       <Controles {...{ encendido, efecto, brillo }} ponerEncendido={setEncendido} ponerEfecto={setEfecto} ponerBrillo={setBrillo} />
     </div>
   )
