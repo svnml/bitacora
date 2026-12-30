@@ -1,0 +1,128 @@
+# Explicaciones del código. Cada "ruta" apunta a un campo real del archivo:
+# la web calcula las líneas sola y una prueba falla si la ruta deja de existir.
+
+- archivo: ci.yml
+  ruta: "on"
+  titulo: Cuándo se ejecuta
+  texto: En cada pull request, para saber si el cambio se puede integrar, y en cada push a main, para publicar. Nunca uses pull_request_target para ejecutar código de un PR; corre con los permisos y secretos del repositorio.
+  siFalta: Es obligatorio. Sin eventos, el workflow no existe para GitHub.
+
+- archivo: ci.yml
+  ruta: permissions
+  titulo: Partir con lo mínimo
+  texto: El token automático de cada ejecución solo puede leer el código. El único trabajo que necesita más, "publicar", lo pide por separado.
+  siFalta: Depende de la configuración del repositorio, y en los antiguos el token puede escribir. Una dependencia maliciosa podría modificar tu código.
+
+- archivo: ci.yml
+  ruta: concurrency
+  titulo: No gastar en lo que ya quedó viejo
+  texto: Si subes otro commit al mismo PR, se cancela la ejecución anterior. En main no se cancela, para no dejar una publicación a medias.
+  siFalta: Cinco commits seguidos ejecutan el pipeline completo cinco veces.
+
+- archivo: ci.yml
+  ruta: jobs.web
+  titulo: Lo rápido primero
+  texto: Tipos y pruebas detectan la mayoría de los errores en poco tiempo. No depende de nadie, así que corre a la vez que "manifiestos".
+  siFalta: Te enterarías de una prueba rota recién después de construir la imagen.
+
+- archivo: ci.yml
+  ruta: jobs.web.timeout-minutes
+  titulo: Un límite de tiempo
+  texto: Si algo se cuelga, se corta a los 10 minutos.
+  siFalta: El límite es de 6 horas. Un proceso colgado consume minutos que se pagan y bloquea el PR.
+
+- archivo: ci.yml
+  ruta: jobs.web.steps.0
+  titulo: Fijar cada acción por su SHA
+  texto: Una acción es código ajeno que corre con tu token. Una etiqueta como v7 se puede mover a otro commit; un SHA no. persist-credentials evita además que el token quede guardado en el disco.
+  siFalta: En marzo de 2025 movieron las etiquetas de tj-actions/changed-files, y en marzo de 2026 las de trivy-action, para robar credenciales. Quien usaba un SHA anterior no se vio afectado.
+
+- archivo: ci.yml
+  ruta: jobs.web.steps.1
+  titulo: Node con caché
+  texto: Guarda los paquetes descargados y los reutiliza mientras package-lock.json no cambie.
+  siFalta: Descarga todo de nuevo en cada ejecución.
+
+- archivo: ci.yml
+  ruta: jobs.web.steps.2
+  titulo: npm ci, no npm install
+  texto: Instala exactamente lo que dice package-lock.json, y falla si no calza con package.json.
+  siFalta: npm install puede traer versiones nuevas. Lo que se prueba dejaría de ser lo que revisaste.
+
+- archivo: ci.yml
+  ruta: jobs.manifiestos
+  titulo: Probar también la infraestructura
+  texto: actionlint revisa este mismo archivo, kubeconform los manifiestos y promtool las alertas. Son comandos de make, así que puedes repetirlos en tu máquina con "make revisar".
+  siFalta: Un campo mal escrito se descubriría al desplegar.
+
+- archivo: ci.yml
+  ruta: jobs.imagen.needs
+  titulo: Esperar a los demás
+  texto: Construye solo si los dos trabajos anteriores pasaron. Si uno falla, este y los siguientes se omiten.
+  siFalta: Todo correría a la vez, y podrías gastar tiempo en construir una imagen con pruebas rotas.
+
+- archivo: ci.yml
+  ruta: jobs.imagen.steps.2
+  titulo: Buscar vulnerabilidades
+  texto: Falla si hay alguna grave que ya tenga parche. Las que no tienen arreglo se ignoran, porque bloquearían sin que puedas hacer nada. Usa la imagen de Trivy fijada por su digest, y no la acción.
+  siFalta: Este mismo escaneo encontró 23 en la imagen que ya estaba desplegada en el lab.
+
+- archivo: ci.yml
+  ruta: jobs.imagen.steps.4
+  titulo: Construir una sola vez
+  texto: Guarda la imagen para los trabajos siguientes, que corren en máquinas distintas. Se prueba y se publica exactamente la que se escaneó.
+  siFalta: Cada trabajo la construiría de nuevo, y lo publicado podría diferir de lo probado.
+
+- archivo: ci.yml
+  ruta: jobs.prueba.steps.2
+  titulo: Desplegar de verdad
+  texto: Crea un clúster desechable, aplica los manifiestos reales y pide /healthz por el nombre del Service. Detecta lo que ninguna prueba anterior ve, como una probe mal apuntada.
+  siFalta: Sabrías que cada pieza está bien, pero no si funcionan juntas.
+
+- archivo: ci.yml
+  ruta: jobs.prueba.steps.3
+  titulo: Dejar pistas al fallar
+  texto: La máquina se destruye al terminar. Este paso corre solo si algo falló, y muestra los pods, eventos y registros antes de que se pierdan.
+  siFalta: Verías "timed out" y tendrías que adivinar la causa.
+
+- archivo: ci.yml
+  ruta: jobs.publicar.if
+  titulo: Publicar solo desde main
+  texto: Un pull request prueba todo, pero no publica. Solo llega al registro lo que ya se integró.
+  siFalta: Cualquier rama de un PR intentaría publicar su imagen.
+
+- archivo: ci.yml
+  ruta: jobs.publicar.permissions
+  titulo: El permiso, solo aquí
+  texto: Escribir en el registro de imágenes. Los trabajos que ejecutan dependencias de npm nunca tienen este permiso.
+  siFalta: La subida fallaría por falta de permiso, porque arriba se definió solo lectura.
+
+- archivo: ci.yml
+  ruta: jobs.publicar.steps.2
+  titulo: Subir con una etiqueta única
+  texto: La etiqueta es el commit, así desde una imagen en producción llegas al código exacto. El token se pasa como variable y por la entrada estándar, para que no aparezca en los registros.
+  siFalta: Con una etiqueta como "latest" no sabrías qué versión corre, ni a cuál volver.
+
+- archivo: dependabot.yml
+  ruta: updates.0
+  titulo: Mantener al día los SHA
+  texto: Fijar versiones tiene un costo, porque nadie las actualiza solas. Dependabot abre un PR cuando sale una nueva, y el pipeline la prueba.
+  siFalta: Las acciones quedarían congeladas, también con sus fallas de seguridad.
+
+- archivo: dependabot.yml
+  ruta: updates.0.cooldown
+  titulo: No ser el primero
+  texto: Espera 7 días desde que se publica una versión. Los paquetes comprometidos suelen descubrirse en horas o días.
+  siFalta: Podrías adoptar una versión maliciosa antes de que alguien la detecte.
+
+- archivo: dependabot.yml
+  ruta: updates.1
+  titulo: Dependencias de la web
+  texto: Agrupa las versiones menores y los parches en un solo PR. Las mayores llegan por separado, porque pueden traer cambios incompatibles.
+  siFalta: Recibirías un PR por paquete, y es fácil terminar ignorándolos todos.
+
+- archivo: dependabot.yml
+  ruta: updates.2
+  titulo: La imagen base
+  texto: Vigila las líneas FROM del Dockerfile. Una base antigua es la fuente más común de vulnerabilidades en una imagen.
+  siFalta: Tu código no cambia, pero la imagen envejece y acumula fallas.

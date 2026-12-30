@@ -11,6 +11,8 @@ import * as DS from './simuladores/daemonset'
 import * as D from './simuladores/deployment'
 import * as O from './simuladores/observabilidad'
 import * as I from './simuladores/ingress'
+import * as C from './simuladores/cicd'
+import { VistaCicd } from './simuladores/VistaCicd'
 import { VistaDaemonSet } from './simuladores/VistaDaemonSet'
 import { VistaDeployment } from './simuladores/VistaDeployment'
 import { VistaIngress } from './simuladores/VistaIngress'
@@ -116,6 +118,8 @@ function App() {
   const [ds, enviarDS] = useReducer(DS.reducir, null, DS.inicial)
   const [o, enviarO] = useReducer(O.reducir, null, O.inicial)
   const [ing, enviarI] = useReducer(I.reducir, null, I.inicial)
+  const [cicd, enviarC] = useReducer(C.reducir, null, C.inicial)
+  useReloj(C.terminado(cicd) || lab?.id !== 'cicd' || seccion?.id !== 'simulador', useCallback(() => enviarC({ tipo: 'paso' }), []))
   // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
   useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
@@ -154,6 +158,7 @@ function App() {
                 lab.id === 'daemonset' ? <VistaDaemonSet e={ds} enviar={enviarDS} />
                 : lab.id === 'observabilidad' ? <VistaObservabilidad e={o} enviar={enviarO} />
                 : lab.id === 'ingress' ? <VistaIngress e={ing} enviar={enviarI} />
+                : lab.id === 'cicd' ? <VistaCicd e={cicd} enviar={enviarC} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
@@ -170,6 +175,7 @@ function App() {
           daemonset: { e: ds, enviar: enviarDS },
           observabilidad: { e: o, enviar: enviarO },
           ingress: { e: ing, enviar: enviarI },
+          cicd: { e: cicd, enviar: enviarC },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

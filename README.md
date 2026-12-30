@@ -8,7 +8,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [DaemonSet](labs/daemonset/README.md) | Ready |
 | [Observability](labs/observabilidad/README.md) | Ready |
 | [Ingress with TLS](labs/ingress/README.md) | Ready |
-| CI/CD | Planned |
+| [CI/CD](labs/cicd/README.md) | Ready |
 
 ## Run it
 
@@ -27,6 +27,8 @@ make desplegar LAB=daemonset        # deploy another lab
 make desplegar LAB=observabilidad   # Prometheus and Grafana, watches the other two
 make desplegar LAB=ingress          # HTTPS at https://bitacora.localhost:8443
 make probar-alertas                 # unit-test the alert rules, no cluster needed
+make revisar                        # validate workflows, manifests and alert rules
+make ci-local                       # run the GitHub Actions workflow locally with act
 make abajo    # delete the cluster
 ```
 

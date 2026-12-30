@@ -36,6 +36,10 @@ spec:
               value: "true"
             - name: GF_PLUGINS_PREINSTALL_DISABLED
               value: "true"
+            - name: GF_PLUGINS_DISABLE_PLUGINS
+              value: "cloudwatch,elasticsearch,grafana-azure-monitor-datasource,\
+                grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,\
+                jaeger,loki,mssql,mysql,opentsdb,stackdriver,tempo,zipkin"
             - name: GF_ANALYTICS_REPORTING_ENABLED
               value: "false"
             - name: GF_ANALYTICS_CHECK_FOR_UPDATES

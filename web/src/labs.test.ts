@@ -35,7 +35,8 @@ it('colorear no pierde texto', () => {
     for (const linea of f.fuente.split('\n')) expect(colorear(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
-it.each(labs)('en $id, cada Service calza con los pods de su carga', (lab) => {
+// CI/CD no despliega Services propios.
+it.each(labs.filter((l) => l.id !== 'cicd'))('en $id, cada Service calza con los pods de su carga', (lab) => {
   const objetos = lab.archivos.flatMap((f) => parseAllDocuments(f.fuente).map((d) => d.toJS()))
   const cargas = objetos.filter((o) => o.spec?.template), servicios = objetos.filter((o) => o.kind === 'Service')
   expect(servicios.length).toBeGreaterThan(0)

@@ -13,22 +13,22 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>('../../labs/**/*.{yaml,yml,md}', { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md}', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
-  const fuente = fuentes[`../../labs/${ruta}`]
-  if (fuente === undefined) throw new Error(`Falta el archivo labs/${ruta}`)
+  const fuente = fuentes[`../../${ruta}`]
+  if (fuente === undefined) throw new Error(`Falta el archivo ${ruta}`)
   return fuente
 }
 
-/** Arma un lab desde labs/<id>/. Los archivos se muestran en el orden indicado. */
-function armar(id: string, titulo: string, resumen: string, archivos: string[]): Lab {
+/** Arma un lab desde labs/<id>/. Los archivos se muestran en el orden indicado y se nombran sin su carpeta. */
+function armar(id: string, titulo: string, resumen: string, archivos: string[], carpeta = `labs/${id}/manifests`): Lab {
   return {
     id, titulo, resumen,
-    carpeta: `labs/${id}/manifests`,
-    archivos: archivos.map((nombre) => ({ nombre, fuente: leer(`${id}/manifests/${nombre}`) })),
-    anotaciones: parse(leer(`${id}/anotaciones.yaml`)) as Anotacion[],
-    guia: leer(`${id}/README.md`),
+    carpeta,
+    archivos: archivos.map((ruta) => ({ nombre: ruta.split('/').pop()!, fuente: leer(`${carpeta}/${ruta}`) })),
+    anotaciones: parse(leer(`labs/${id}/anotaciones.yaml`)) as Anotacion[],
+    guia: leer(`labs/${id}/README.md`),
   }
 }
 
@@ -45,19 +45,27 @@ export const labs: Lab[] = [
   armar('ingress', 'Ingress con TLS',
     'Recibe a los visitantes por HTTPS, con un nombre propio y un certificado que se renueva solo.',
     ['ingress.yaml', 'traefik.yaml', 'certificados.yaml', 'permisos.yaml', 'namespace.yaml']),
+  armar('cicd', 'CI/CD',
+    'Prueba cada cambio, revisa la imagen y la publica solo si todo pasa, con GitHub Actions.',
+    ['workflows/ci.yml', 'dependabot.yml'], '.github'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
 
-/** Los bloques explicados de un archivo, en el orden en que aparecen. */
+const calculados = new Map<string, Bloque[]>()
+
+/** Los bloques explicados de un archivo, en el orden en que aparecen. Los archivos no cambian, así que se calcula una vez. */
 export function bloquesDe(lab: Lab, archivo: string): Bloque[] {
+  const clave = `${lab.id}/${archivo}`
+  const previo = calculados.get(clave)
+  if (previo) return previo
   const { fuente } = lab.archivos.find((a) => a.nombre === archivo)!
-  return lab.anotaciones
+  const bloques = lab.anotaciones
     .filter((a) => a.archivo === archivo)
     .map((a) => ({ ...a, rango: ubicar(fuente, a.ruta)! }))
     .sort((a, b) => a.rango.desde - b.rango.desde)
+  calculados.set(clave, bloques)
+  return bloques
 }
 
-export const pendientes = [
-  { titulo: 'CI/CD', resumen: 'Pruebas, escaneo e imágenes con GitHub Actions.' },
-]
+export const pendientes: { titulo: string; resumen: string }[] = []

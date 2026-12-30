@@ -16,7 +16,9 @@ CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress desplegar abrir estado pausa abajo
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress desplegar abrir estado pausa abajo \
+  nombre-imagen construir escanear guardar-imagen revisar revisar-workflows revisar-manifiestos \
+  probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
 ayuda: ## Muestra los comandos disponibles
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/' | expand -t 17
@@ -42,7 +44,7 @@ pausa: ## Detiene el clúster sin borrarlo
 	k3d cluster stop bitacora
 
 imagen: ## Construye la imagen y la carga en el clúster
-	docker build -f web/Dockerfile -t $(IMAGEN) .
+	$(MAKE) construir
 	k3d image import $(IMAGEN) -c bitacora
 
 # cert-manager valida sus propios objetos, así que debe estar listo antes de crear un certificado.
@@ -76,3 +78,43 @@ estado: ## Muestra los objetos de un lab, por ejemplo LAB=daemonset
 
 abajo: ## Borra el clúster completo
 	k3d cluster delete bitacora
+
+# Lo que ejecuta el workflow de CI. Son comandos normales, para poder repetirlos en tu máquina.
+ACTIONLINT  := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+KUBECONFORM := ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+TRIVY       := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+nombre-imagen:
+	@echo $(IMAGEN)
+
+construir:
+	docker build -f web/Dockerfile -t $(IMAGEN) .
+
+escanear: ## Busca vulnerabilidades graves con parche disponible en la imagen
+	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v bitacora-trivy:/root/.cache $(TRIVY) image \
+	  --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress $(IMAGEN)
+
+guardar-imagen:
+	docker save $(IMAGEN) | gzip > imagen.tar.gz
+
+revisar: revisar-workflows revisar-manifiestos probar-alertas ## Valida workflows, manifiestos y alertas, sin clúster
+
+revisar-workflows:
+	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(ACTIONLINT) -color .github/workflows/ci.yml
+
+# Los tipos de cert-manager no están en el esquema de Kubernetes, por eso se omiten.
+revisar-manifiestos:
+	docker run --rm -v $(CURDIR)/labs:/labs:ro $(KUBECONFORM) -strict -summary -ignore-missing-schemas \
+	  -kubernetes-version 1.37.4 -ignore-filename-pattern 'anotaciones|kustomization|pruebas|\.yml$$|\.json$$' /labs
+
+probar-despliegue: ## Despliega en un clúster temporal y comprueba que responde
+	./cluster/probar.sh probar
+
+diagnosticar-despliegue:
+	./cluster/probar.sh diagnosticar
+
+borrar-prueba:
+	./cluster/probar.sh borrar
+
+ci-local: ## Ejecuta el workflow de CI en tu máquina con act, sin publicar nada
+	./cluster/ci-local.sh $(TRABAJO)
