@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+
+resources:
+  - namespace.yaml
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.7/manifests/install.yaml
+
+# Lo que este lab no usa queda apagado, para ahorrar memoria.
+replicas:
+  - name: argocd-dex-server
+    count: 0
+  - name: argocd-applicationset-controller
+    count: 0
+  - name: argocd-notifications-controller
+    count: 0
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: argocd-cm
+    patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        timeout.reconciliation: 20s
+        timeout.reconciliation.jitter: 0s
+  - target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
+    patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cmd-params-cm
+      data:
+        server.insecure: "true"
+        controller.status.processors: "4"
+        controller.operation.processors: "2"
+  - target:
+      kind: StatefulSet
+      name: argocd-application-controller
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 50m, memory: 192Mi}
+          limits: {memory: 512Mi}
+  - target:
+      kind: Deployment
+      name: argocd-(repo-server|server)
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 256Mi}

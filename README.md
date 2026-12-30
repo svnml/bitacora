@@ -13,6 +13,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [StatefulSet and volumes](labs/statefulset/README.md) (Postgres, Secret, CronJob) | Ready |
 | [Permissions and network](labs/seguridad/README.md) (RBAC, NetworkPolicy) | Ready |
 | [Autoscaling](labs/autoescalado/README.md) (HPA, PDB, quota) | Ready |
+| [GitOps](labs/gitops/README.md) (Argo CD, in-cluster Git server) | Ready |
 
 ## Run it
 
@@ -36,6 +37,7 @@ make probar-colas                   # unit-test the Go consumer (Go 1.27)
 make desplegar LAB=statefulset      # Postgres with a nightly backup
 make desplegar LAB=seguridad        # RBAC and network policies
 make desplegar LAB=autoescalado     # HPA under load
+make desplegar LAB=gitops           # Argo CD syncing from a local Git repository
 make probar-alertas                 # unit-test the alert rules, no cluster needed
 make revisar                        # validate workflows, manifests and alert rules
 make ci-local                       # run the GitHub Actions workflow locally with act

@@ -62,6 +62,9 @@ export const labs: Lab[] = [
   armar('autoescalado', 'Autoescalado',
     'Agrega y quita pods según la carga, reparte la CPU y mantiene el servicio durante un mantenimiento.',
     ['hpa.yaml', 'calculadora.yaml', 'pdb.yaml', 'cuota.yaml', 'carga.yaml', 'namespace.yaml']),
+  armar('gitops', 'GitOps',
+    'Lleva al clúster lo que dice Git, y deshace lo que se cambie a mano, con Argo CD.',
+    ['manifests/aplicacion.yaml', 'manifests/proyecto.yaml', 'repo/deployment.yaml', 'repo/service.yaml', 'argocd/kustomization.yaml', 'manifests/git.yaml'], 'labs/gitops'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }

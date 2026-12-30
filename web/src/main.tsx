@@ -16,6 +16,8 @@ import * as Q from './simuladores/colas'
 import * as SS from './simuladores/statefulset'
 import * as SG from './simuladores/seguridad'
 import * as A from './simuladores/autoescalado'
+import * as G from './simuladores/gitops'
+import { VistaGitops } from './simuladores/VistaGitops'
 import { VistaStatefulSet } from './simuladores/VistaStatefulSet'
 import { VistaSeguridad } from './simuladores/VistaSeguridad'
 import { VistaAutoescalado } from './simuladores/VistaAutoescalado'
@@ -135,6 +137,8 @@ function App() {
   const [sg, enviarSG] = useReducer(SG.reducir, null, SG.inicial)
   const [auto, enviarA] = useReducer(A.reducir, null, A.inicial)
   useReloj(lab?.id !== 'autoescalado' || seccion?.id !== 'simulador', useCallback(() => enviarA({ tipo: 'paso' }), []))
+  const [gitops, enviarG] = useReducer(G.reducir, null, G.inicial)
+  useReloj(G.quieto(gitops) || lab?.id !== 'gitops' || seccion?.id !== 'simulador', useCallback(() => enviarG({ tipo: 'paso' }), []))
   // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
   useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
@@ -178,6 +182,7 @@ function App() {
                 : lab.id === 'statefulset' ? <VistaStatefulSet e={ss} enviar={enviarSS} />
                 : lab.id === 'seguridad' ? <VistaSeguridad e={sg} enviar={enviarSG} />
                 : lab.id === 'autoescalado' ? <VistaAutoescalado e={auto} enviar={enviarA} />
+                : lab.id === 'gitops' ? <VistaGitops e={gitops} enviar={enviarG} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
@@ -199,6 +204,7 @@ function App() {
           statefulset: { e: ss, enviar: enviarSS },
           seguridad: { e: sg, enviar: enviarSG },
           autoescalado: { e: auto, enviar: enviarA },
+          gitops: { e: gitops, enviar: enviarG },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

@@ -1,0 +1,145 @@
+# Explicaciones de los manifiestos. "ruta" apunta a un campo del YAML; la web calcula las líneas.
+
+- archivo: aplicacion.yaml
+  ruta: "metadata"
+  titulo: "Una aplicación es otro objeto"
+  texto: "Vive en el namespace de Argo CD, no en el de la tienda. Dice de dónde leer y dónde aplicar."
+  siFalta: "Es obligatorio."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.project"
+  titulo: "Con qué límites"
+  texto: "Usa las reglas de proyecto.yaml. Sin ellas, quien pueda subir a Git podría crear cualquier cosa en el clúster."
+  siFalta: "Es obligatorio. Con \"default\" no habría ningún límite."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.source"
+  titulo: "Qué leer"
+  texto: "Un repositorio, una rama y una carpeta. Seguir \"main\" hace que cada commit integrado se despliegue. En producción a veces se fija una etiqueta, para decidir cuándo avanza."
+  siFalta: "Es obligatorio."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.destination"
+  titulo: "Dónde aplicarlo"
+  texto: "La dirección interna del propio clúster. Un mismo Argo CD puede manejar varios, y ahí cambia este campo."
+  siFalta: "Es obligatorio."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.syncPolicy.automated"
+  titulo: "Sin apretar un botón"
+  texto: "Aplica cada commit nuevo apenas lo ve."
+  siFalta: "Muestra las diferencias, pero espera a que alguien pulse Sync. Es una forma prudente de empezar."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.syncPolicy.automated.prune"
+  titulo: "Borrar lo que ya no está"
+  texto: "Si quitas un archivo de Git, se borra del clúster."
+  siFalta: "Es false. El objeto se queda, y la aplicación figura OutOfSync hasta que alguien decida."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.syncPolicy.automated.selfHeal"
+  titulo: "Git manda"
+  texto: "Deshace en segundos los cambios hechos a mano."
+  siFalta: "Es false. Un arreglo de emergencia con kubectl queda sin registro, y el siguiente commit lo borra por sorpresa."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.syncPolicy.retry"
+  titulo: "Reintentar con la versión nueva"
+  texto: "refresh hace que cada reintento mire el último commit. Se agregó tras un problema real en este lab; un commit malo dejó a Argo CD reintentando esa versión durante más de 4 minutos, sin tomar el que la corregía."
+  siFalta: "Reintenta hasta 5 veces la misma versión que falló, esperando cada vez más."
+
+- archivo: aplicacion.yaml
+  ruta: "spec.syncPolicy.managedNamespaceMetadata"
+  titulo: "El namespace, con sus reglas"
+  texto: "Argo CD crea \"tienda\" con Pod Security activado."
+  siFalta: "Con CreateNamespace, lo crearía sin etiquetas y aceptaría pods privilegiados."
+
+- archivo: proyecto.yaml
+  ruta: "spec.sourceRepos"
+  titulo: "De qué repositorios"
+  texto: "Solo de este. Aunque alguien cambie la aplicación para leer otro, el proyecto lo rechaza."
+  siFalta: "No se permite ninguno."
+
+- archivo: proyecto.yaml
+  ruta: "spec.destinations"
+  titulo: "Hacia dónde"
+  texto: "Solo el namespace \"tienda\". Un manifiesto que apunte a kube-system no se aplica."
+  siFalta: "No se permite ninguno."
+
+- archivo: proyecto.yaml
+  ruta: "spec.clusterResourceWhitelist"
+  titulo: "Objetos de todo el clúster"
+  texto: "Solo su propio Namespace. Impide, por ejemplo, un ClusterRoleBinding que regale permisos de administrador desde Git."
+  siFalta: "No se permite ninguno, y no podría crear el namespace."
+
+- archivo: proyecto.yaml
+  ruta: "spec.namespaceResourceWhitelist"
+  titulo: "Qué tipos de objeto"
+  texto: "Una lista corta. No incluye Secret a propósito, porque una clave en Git queda en la historia para siempre."
+  siFalta: "Se permite cualquier tipo dentro del namespace."
+
+- archivo: deployment.yaml
+  ruta: "spec.replicas"
+  titulo: "Un número con un solo dueño"
+  texto: "Lo decide Git. Si agregas un HPA habrá dos dueños, y se pelean. Es el ejercicio de este lab."
+  siFalta: "Es 1."
+
+- archivo: deployment.yaml
+  ruta: "spec.progressDeadlineSeconds"
+  titulo: "Cuándo darlo por fallido"
+  texto: "Si en 30 segundos no avanza, el despliegue cuenta como fallido y Argo CD muestra Degraded. Es corto para no hacerte esperar."
+  siFalta: "Son 10 minutos mostrando Progressing."
+
+- archivo: deployment.yaml
+  ruta: "spec.template.spec.containers.0.image"
+  titulo: "Lo que cambia el CI"
+  texto: "En un equipo real, el pipeline construye la imagen y sube a este repositorio un commit con la etiqueta nueva. No necesita permisos en el clúster."
+  siFalta: "Es obligatoria."
+
+- archivo: deployment.yaml
+  ruta: "spec.template.spec.containers.0.env"
+  titulo: "La versión a la vista"
+  texto: "La página muestra este valor. Cámbialo, súbelo a Git y mira cómo llega solo."
+  siFalta: "La página no diría qué versión corre."
+
+- archivo: service.yaml
+  ruta: "spec"
+  titulo: "Sin namespace escrito"
+  texto: "Ningún archivo de este repositorio lo dice; lo pone spec.destination. Así el mismo repositorio sirve para varios ambientes."
+  siFalta: "Los pods no tendrían una dirección estable."
+
+- archivo: kustomization.yaml
+  ruta: "resources"
+  titulo: "La instalación oficial, con versión fija"
+  texto: "Kustomize descarga el manifiesto de Argo CD y le aplica los cambios de más abajo. Actualizar es cambiar este número."
+  siFalta: "No se instalaría nada."
+
+- archivo: kustomization.yaml
+  ruta: "replicas"
+  titulo: "Piezas apagadas"
+  texto: "Dex da inicio de sesión con Google o GitHub, y los otros dos crean aplicaciones en serie y envían avisos. Aquí no se usan."
+  siFalta: "Funcionaría igual, gastando más memoria."
+
+- archivo: kustomization.yaml
+  ruta: "patches"
+  titulo: "Ajustes para un solo equipo"
+  texto: "Mira Git cada 20 segundos y limita la memoria. server.insecure quita el HTTPS propio, porque entras por un túnel; detrás de un Ingress, el TLS lo pone el Ingress."
+  siFalta: "Miraría cada 2 minutos o algo más. En producción eso basta, con un webhook para que avise al instante."
+
+- archivo: git.yaml
+  ruta: "PersistentVolumeClaim/spec"
+  titulo: "Donde vive el repositorio"
+  texto: "Sobrevive a que el pod se reinicie."
+  siFalta: "Los commits se perderían, aunque tu copia en tienda/ los conserva."
+
+- archivo: git.yaml
+  ruta: "Deployment/spec.template.spec.containers.0"
+  titulo: "En lugar de GitHub"
+  texto: "Entrega el repositorio dentro del clúster, sin clave y solo de lectura por la red. Tú subes con \"kubectl exec\". Con GitHub cambiarían la dirección y una credencial."
+  siFalta: "Argo CD no tendría de dónde leer."
+
+- archivo: git.yaml
+  ruta: "Deployment/spec.template.spec.initContainers"
+  titulo: "Crear el repositorio una vez"
+  texto: "Corre antes del servidor. Si ya existe, no lo toca."
+  siFalta: "El primer \"git push\" fallaría."

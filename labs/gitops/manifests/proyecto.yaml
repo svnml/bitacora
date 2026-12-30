@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tienda
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git.gitops/tienda.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: tienda
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+      name: tienda
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: ConfigMap
+    - group: apps
+      kind: Deployment
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler

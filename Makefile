@@ -1,6 +1,7 @@
 # La versión de la imagen se lee del manifiesto, para no escribirla en dos lugares.
 IMAGEN  := $(shell sed -n 's/.*image: \(bitacora-web:.*\)/\1/p' labs/deployment/manifests/deployment.yaml)
 IMAGEN_COLAS := $(shell sed -n 's/.*image: \(bitacora-colas:.*\)/\1/p' labs/colas/manifests/consumidor.yaml)
+IMAGEN_GIT := $(shell sed -n 's/.*image: \(bitacora-git:.*\)/\1/p' labs/gitops/manifests/git.yaml | head -1)
 KUBECTL := kubectl --context k3d-bitacora
 
 LAB ?= deployment
@@ -20,12 +21,14 @@ NS_seguridad    := seguridad
 CARGA_seguridad := deployment/api deployment/panel deployment/intruso
 NS_autoescalado    := escala
 CARGA_autoescalado := deployment/calculadora
+NS_gitops    := gitops
+CARGA_gitops := deployment/git
 NS    := $(NS_$(LAB))
 CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -70,14 +73,28 @@ construir-colas:
 requisitos-colas: construir-colas
 	k3d image import $(IMAGEN_COLAS) -c bitacora
 
+# El repositorio debe existir antes que la aplicación. --server-side: los tipos de Argo CD no caben en un apply normal.
+requisitos-gitops:
+	docker build -q -t $(IMAGEN_GIT) labs/gitops/git
+	k3d image import $(IMAGEN_GIT) -c bitacora
+	$(KUBECTL) apply --server-side -k labs/gitops/argocd >/dev/null
+	$(KUBECTL) apply -f labs/gitops/manifests/namespace.yaml -f labs/gitops/manifests/git.yaml
+	$(KUBECTL) -n gitops rollout status deployment/git --timeout=120s
+	@./cluster/repo-gitops.sh
+	@for c in deployment/argocd-redis deployment/argocd-repo-server deployment/argocd-server statefulset/argocd-application-controller; do \
+	  $(KUBECTL) -n argocd rollout status $$c --timeout=180s || exit 1; done
+
+clave-argocd: ## Muestra la clave inicial del usuario admin de Argo CD
+	@$(KUBECTL) -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+
 # La clave se inventa aquí y vive solo en el clúster: nunca pasa por el repositorio.
 requisitos-statefulset:
 	@$(KUBECTL) apply -f labs/statefulset/manifests/namespace.yaml
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad o autoescalado."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado o gitops."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	else $(KUBECTL) apply -f labs/$(LAB)/manifests/namespace.yaml && $(KUBECTL) apply -f labs/$(LAB)/manifests/; fi
 	@for c in $(CARGA); do $(KUBECTL) -n $(NS) rollout status $$c --timeout=120s || exit 1; done
@@ -90,6 +107,9 @@ ifeq ($(LAB),observabilidad)
 	$(KUBECTL) -n $(NS) port-forward service/prometheus 9090 >/dev/null & wait
 else ifeq ($(LAB),ingress)
 	@echo "No necesita túnel: https://bitacora.localhost:8443"
+else ifeq ($(LAB),gitops)
+	@echo "Argo CD: http://localhost:8081  Usuario: admin  Clave: make clave-argocd"; echo "Ctrl+C para cerrar."
+	@$(KUBECTL) -n argocd port-forward service/argocd-server 8081:80 >/dev/null
 else
 	$(KUBECTL) -n bitacora port-forward service/web 8088:80
 endif

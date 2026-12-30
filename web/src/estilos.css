@@ -225,6 +225,10 @@ button:disabled { cursor: default; color: var(--tenue); }
 .medidas dd { margin: 0; }
 .medidas .grafico { display: block; height: 3.4rem; border-bottom: 2px dashed var(--apagado); }
 .marca { stroke: var(--brillo); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.comparar { border-collapse: collapse; width: 100%; }
+.comparar :is(th, td) { text-align: left; font-weight: inherit; padding: 0.3rem 0.6rem 0.3rem 0.4rem; border-bottom: 2px dashed var(--apagado); }
+.comparar thead th { color: var(--brillo); }
+.comparar [data-distinta='true'], .comparar [data-distinta='true'] th { background: var(--verde); color: var(--negro); text-shadow: none; }
 .trabajos { list-style: none; margin: 0; padding: 0; }
 .trabajos li { display: grid; grid-template-columns: 6.5rem 17.5rem minmax(0, 1fr) 5rem; gap: 0.8rem; align-items: center; padding: 0.3rem 0.4rem; margin-left: -0.4rem; border-bottom: 2px dashed var(--apagado); line-height: 1.05; }
 .trabajos :is([data-estado='espera'], [data-estado='omitido']) :is(span, strong) { color: var(--tenue); }
