@@ -12,6 +12,7 @@ import * as DG from '../simuladores/diagnostico'
 import * as G from '../simuladores/gitops'
 import * as H from '../simuladores/helm'
 import * as TF from '../simuladores/terraform'
+import * as AP from '../simuladores/api'
 import * as A from '../simuladores/autoescalado'
 import { completar, ejecutar, type Contexto } from './comandos'
 
@@ -20,7 +21,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() }, helm: { e: H.inicial(), enviar: vi.fn() }, terraform: { e: TF.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() }, helm: { e: H.inicial(), enviar: vi.fn() }, terraform: { e: TF.inicial(), enviar: vi.fn() }, api: { e: AP.inicial(), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -217,4 +218,13 @@ it('en terraform edita, corta y desbloquea', () => {
   ejecutar('cortar', c); expect(c.terraform.enviar).toHaveBeenLastCalledWith({ tipo: 'cortar' })
   expect(ejecutar('terraform fmt', c)[0]).toContain('Prueba:')
   expect(completar('terraform state ', c).linea).toBe('terraform state list ')
+})
+
+it('en api avanza a cada cliente', () => {
+  expect(ejecutar('avanzar ana', c)[0]).toContain('cd api')
+  en('api')
+  ejecutar('avanzar ana', c); expect(c.api.enviar).toHaveBeenLastCalledWith({ tipo: 'avanzar', quien: 'ana' })
+  ejecutar('quitar control', c); expect(c.api.enviar).toHaveBeenLastCalledWith({ tipo: 'regla', id: 'control', activa: false })
+  expect(ejecutar('kubectl get pods', c)[0]).toContain('Prueba:')
+  expect(completar('avanzar b', c).linea).toBe('avanzar beto ')
 })

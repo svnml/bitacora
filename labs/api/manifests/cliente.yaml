@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cliente
+  namespace: entradas
+  labels:
+    app.kubernetes.io/name: cliente
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cliente
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cliente
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cliente
+          image: bitacora-entradas:1.0.2
+          args: [esperar]
+          env:
+            - name: API_URL
+              value: http://api
+            - name: TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: entradas
+                  key: token
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

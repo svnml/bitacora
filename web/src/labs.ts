@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
 import { colorearGo, ubicarGo } from './go'
 import { colorearHcl, ubicarHcl } from './hcl'
+import { colorearSql, ubicarSql } from './sql'
 import { colorear, esPlantilla, ubicar, ubicarPlantilla, type Rango } from './yaml'
 
 export type Anotacion = { archivo: string; ruta: string; titulo: string; texto: string; siFalta: string }
@@ -15,7 +16,7 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../labs/terraform/**/*.{tf,tfvars,hcl}', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../labs/terraform/**/*.{tf,tfvars,hcl}', '../../labs/api/**/*.sql', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
   const fuente = fuentes[`../../${ruta}`]
@@ -79,14 +80,18 @@ export const labs: Lab[] = [
     'Describe la infraestructura en archivos, muestra qué cambiaría y recuerda lo que creó.',
     ['infra/terraform.tf', 'infra/main.tf', 'infra/variables.tf', 'infra/terraform.tfvars', 'infra/outputs.tf',
       'infra/modulos/equipo/main.tf', 'infra/modulos/equipo/variables.tf', 'infra/modulos/equipo/outputs.tf', 'infra/tests/equipo.tftest.hcl'], 'labs/terraform'),
+  armar('api', 'API en Go',
+    'Vende entradas con Gin y PostgreSQL, sin vender de más aunque muchos compren a la vez.',
+    ['app/web/rutas.go', 'app/web/manejadores.go', 'app/web/intermedios.go', 'app/dominio/reserva.go', 'app/postgres/repositorio.go', 'app/postgres/migrar.go',
+      'app/postgres/migraciones/001_inicial.sql', 'app/main.go', 'manifests/api.yaml'], 'labs/api'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
 
 const esHcl = (archivo: string) => /\.(tf|tfvars|hcl)$/.test(archivo)
 export const ubicarEn = (archivo: string, fuente: string, ruta: string) =>
-  (archivo.endsWith('.go') ? ubicarGo : esHcl(archivo) ? ubicarHcl : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
-export const colorearEn = (archivo: string) => (archivo.endsWith('.go') ? colorearGo : esHcl(archivo) ? colorearHcl : colorear)
+  (archivo.endsWith('.go') ? ubicarGo : esHcl(archivo) ? ubicarHcl : archivo.endsWith('.sql') ? ubicarSql : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
+export const colorearEn = (archivo: string) => (archivo.endsWith('.go') ? colorearGo : esHcl(archivo) ? colorearHcl : archivo.endsWith('.sql') ? colorearSql : colorear)
 
 const calculados = new Map<string, Bloque[]>()
 

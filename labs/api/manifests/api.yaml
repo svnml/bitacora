@@ -1,0 +1,104 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: entradas
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  selector:
+    app.kubernetes.io/name: api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: entradas
+  labels:
+    app.kubernetes.io/name: api
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: api
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: migrar
+          image: bitacora-entradas:1.0.2
+          args: [migrar]
+          env:
+            - name: CLAVE
+              valueFrom:
+                secretKeyRef:
+                  name: entradas
+                  key: clave
+            - name: BASE_URL
+              value: postgres://entradas:$(CLAVE)@postgres:5432/entradas
+          resources: &recursos
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext: &seguridad
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: api
+          image: bitacora-entradas:1.0.2
+          args: [servir]
+          env:
+            - name: CLAVE
+              valueFrom:
+                secretKeyRef:
+                  name: entradas
+                  key: clave
+            - name: BASE_URL
+              value: postgres://entradas:$(CLAVE)@postgres:5432/entradas
+            - name: TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: entradas
+                  key: token
+            - name: CONEXIONES
+              value: "5"
+            - name: PLAZO
+              value: 2s
+            - name: PAUSA_CIERRE
+              value: 5s
+          ports:
+            - name: http
+              containerPort: 8080
+          resources: *recursos
+          readinessProbe:
+            httpGet:
+              path: /listo
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /salud
+              port: http
+          securityContext: *seguridad

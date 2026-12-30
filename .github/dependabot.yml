@@ -18,7 +18,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: gomod
-    directory: /labs/colas/app
+    directories: [/labs/colas/app, /labs/api/app]
     schedule:
       interval: weekly
     cooldown:
@@ -35,7 +35,7 @@ updates:
       default-days: 7
 
   - package-ecosystem: docker
-    directories: [/web, /labs/colas/app, /labs/gitops/git]
+    directories: [/web, /labs/colas/app, /labs/api/app, /labs/gitops/git]
     schedule:
       interval: weekly
     cooldown:

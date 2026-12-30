@@ -22,7 +22,7 @@
 - archivo: ci.yml
   ruta: jobs.web
   titulo: Lo rápido primero
-  texto: Tipos y pruebas detectan la mayoría de los errores en poco tiempo. No depende de nadie, así que corre a la vez que "colas" y "manifiestos".
+  texto: Tipos y pruebas detectan la mayoría de los errores en poco tiempo. No depende de nadie, así que corre a la vez que "colas", "api" y "manifiestos".
   siFalta: Te enterarías de una prueba rota recién después de construir la imagen.
 
 - archivo: ci.yml

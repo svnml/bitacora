@@ -1,0 +1,241 @@
+# Explicaciones de la API. "ruta" apunta a una función, una tabla o un campo; la web calcula las líneas.
+
+- archivo: rutas.go
+  ruta: "api"
+  titulo: "Lo que comparten los manejadores"
+  texto: "Guarda el repositorio y la configuración. El repositorio es una interfaz: en las pruebas se reemplaza por uno falso."
+  siFalta: "Habría que usar variables globales, y las pruebas se estorbarían entre sí."
+
+- archivo: rutas.go
+  ruta: "Rutas/New"
+  titulo: "Un servidor vacío"
+  texto: "gin.New no trae nada puesto. gin.Default agrega un log en texto y su propia recuperación; aquí se reemplazan por unos que escriben JSON."
+  siFalta: "Con gin.Default funciona, pero el log queda en dos formatos."
+
+- archivo: rutas.go
+  ruta: "Rutas/SetTrustedProxies"
+  titulo: "No creerle a cualquiera"
+  texto: "Gin puede leer la IP del cliente de una cabecera. Con nil, la ignora."
+  siFalta: "Cualquiera podría inventar su IP, y saltarse un límite por IP."
+
+- archivo: rutas.go
+  ruta: "Rutas/Use"
+  titulo: "Pasan todas las peticiones"
+  texto: "Se ejecutan en orden, y cada uno envuelve al siguiente. \"recuperar\" va al final para que, si hay un panic, los demás alcancen a anotar el 500."
+  siFalta: "Al cambiar el orden, un panic no quedaría en el log ni en las métricas."
+
+- archivo: rutas.go
+  ruta: "Rutas/Group"
+  titulo: "Un prefijo con reglas propias"
+  texto: "Todo lo que cuelga de /v1 tiene plazo y tamaño máximo. El número permite publicar una v2 sin romper a los clientes de la primera."
+  siFalta: "Un cambio incompatible obligaría a todos los clientes a actualizarse el mismo día."
+
+- archivo: rutas.go
+  ruta: "Rutas/exigirToken"
+  titulo: "Solo donde hace falta"
+  texto: "Ver la cartelera es público; reservar no. El token se pide en esa ruta."
+  siFalta: "Cualquiera podría reservar."
+
+- archivo: manejadores.go
+  ruta: "pedidoReserva"
+  titulo: "Lo que se acepta"
+  texto: "Un tipo aparte del dominio, solo con lo que el cliente puede mandar."
+  siFalta: "Al leer directo sobre la reserva, el cliente podría escribir campos que no le corresponden, como el id."
+
+- archivo: manejadores.go
+  ruta: "reservar"
+  titulo: "De HTTP al dominio, y de vuelta"
+  texto: "Lee, valida, llama al repositorio y elige el código. No sabe nada de SQL."
+  siFalta: "Mezclarlo con SQL obliga a tener una base para probar cualquier cosa."
+
+- archivo: manejadores.go
+  ruta: "reservar/ShouldBindJSON"
+  titulo: "400: no se entiende"
+  texto: "\"Should\" devuelve el error y tú respondes. BindJSON responde por su cuenta con texto plano."
+  siFalta: "El cliente recibiría errores con dos formatos."
+
+- archivo: manejadores.go
+  ruta: "reservar/Validar"
+  titulo: "422: se entiende, pero no vale"
+  texto: "El JSON está bien, y pedir cero asientos no tiene sentido. Validar en el dominio evita una trampa de Gin: con binding:\"required\", un 0 se confunde con un campo que falta."
+  siFalta: "La base lo rechazaría igual por su CHECK, pero como error 500."
+
+- archivo: manejadores.go
+  ruta: "reservar/GetHeader"
+  titulo: "La clave de la compra"
+  texto: "El cliente inventa una clave por compra y la repite si reintenta. Aquí es opcional."
+  siFalta: "Si la respuesta se pierde en el camino, reintentar compra dos veces."
+
+- archivo: manejadores.go
+  ruta: "listarFunciones"
+  titulo: "Páginas por posición"
+  texto: "Pide \"las que siguen después de esta\". Trae una de más para saber si hay otra página."
+  siFalta: "Con OFFSET, la base recorre todo lo que se salta, y las filas nuevas corren las páginas."
+
+- archivo: manejadores.go
+  ruta: "fallar"
+  titulo: "Un solo lugar para los errores"
+  texto: "Traduce cada error del dominio a su código. Lo desconocido es un 500: el detalle va al log, y al cliente solo un número de petición."
+  siFalta: "El mensaje de PostgreSQL llegaría al cliente, con nombres de tablas y columnas."
+
+- archivo: manejadores.go
+  ruta: "responderError"
+  titulo: "Siempre la misma forma"
+  texto: "Sigue el estándar RFC 9457. \"peticion\" permite encontrar esa línea en los logs."
+  siFalta: "Cada cliente tendría que adivinar el formato."
+
+- archivo: intermedios.go
+  ruta: "identificar"
+  titulo: "Un nombre por petición"
+  texto: "Va en la respuesta y en el log. Cuando alguien reporta un error, con ese dato lo encuentras."
+  siFalta: "Con cientos de peticiones por segundo no sabrías cuál fue."
+
+- archivo: intermedios.go
+  ruta: "medir"
+  titulo: "Tráfico, errores y demora"
+  texto: "Un histograma por ruta y código. Usa la plantilla /v1/funciones/:id, y no la dirección real."
+  siFalta: "Con la dirección real se crea una serie por cada id, y Prometheus se queda sin memoria."
+
+- archivo: intermedios.go
+  ruta: "limitar"
+  titulo: "Un plazo para todo"
+  texto: "El contexto llega hasta la consulta: al vencer, pgx la cancela y suelta la conexión. También limita el cuerpo a 16 KB."
+  siFalta: "Una consulta trabada retiene su conexión. Cuando se acaban, se detiene la API completa. Es la falla 3."
+
+- archivo: intermedios.go
+  ruta: "exigirToken"
+  titulo: "Comparar sin dar pistas"
+  texto: "Tarda lo mismo si falla la primera letra o la última. Un token compartido alcanza para este lab; con usuarios, se usa JWT u OIDC."
+  siFalta: "Midiendo tiempos se podría adivinar el token letra por letra. Es difícil, pero evitarlo es gratis."
+
+- archivo: reserva.go
+  ruta: "Validar"
+  titulo: "Reglas sin base de datos"
+  texto: "Lo que se puede saber mirando solo la reserva."
+  siFalta: "Se gastaría una conexión para rechazar algo evidente."
+
+- archivo: reserva.go
+  ruta: "Repositorio"
+  titulo: "Lo que la API necesita"
+  texto: "La define quien la usa, no quien la implementa. PostgreSQL es una de las posibles."
+  siFalta: "web dependería de PostgreSQL directamente."
+
+- archivo: repositorio.go
+  ruta: "Abrir"
+  titulo: "Conexiones contadas"
+  texto: "Cinco por pod, reutilizadas entre peticiones. El total es pods por conexiones: aquí 10, y la base acepta 20."
+  siFalta: "El valor por defecto depende de los núcleos. Al agregar pods, la base se queda sin conexiones."
+
+- archivo: repositorio.go
+  ruta: "Reservar"
+  titulo: "Todo o nada"
+  texto: "Guarda la reserva y descuenta los asientos en una transacción. Si algo falla, se deshacen las dos cosas."
+  siFalta: "Podría quedar una reserva sin asientos descontados."
+
+- archivo: repositorio.go
+  ruta: "descontar"
+  titulo: "Comprobar y restar a la vez"
+  texto: "PostgreSQL toma la fila, revisa el cupo y resta. Otra petición espera, y revisa con el número ya actualizado."
+  siFalta: "Es la falla 1."
+
+- archivo: repositorio.go
+  ruta: "descontarSinControl"
+  titulo: "La versión que falla"
+  texto: "Lee, decide y escribe. Entre leer y escribir, otra petición leyó lo mismo. Se enciende con CONTROL_CUPO=no."
+  siFalta: "No debería existir en un programa real; está para que veas la falla."
+
+- archivo: repositorio.go
+  ruta: "original"
+  titulo: "La respuesta repetida"
+  texto: "Devuelve la reserva que ya se guardó con esa clave. Si los datos no coinciden, avisa en vez de adivinar."
+  siFalta: "El cliente recibiría un error por algo que en realidad salió bien."
+
+- archivo: repositorio.go
+  ruta: "traducir"
+  titulo: "La frontera"
+  texto: "Convierte los errores de PostgreSQL en los del dominio."
+  siFalta: "web tendría que conocer los códigos de PostgreSQL."
+
+- archivo: migrar.go
+  ruta: "Migrar"
+  titulo: "Una vez cada archivo"
+  texto: "Anota en una tabla lo que ya aplicó. El candado pg_advisory_lock hace que, si arrancan dos pods, uno espere al otro."
+  siFalta: "Los dos crearían las tablas a la vez, y uno fallaría."
+
+- archivo: migrar.go
+  ruta: "aplicar"
+  titulo: "El cambio y su anotación"
+  texto: "Van en la misma transacción. Editar un archivo ya aplicado no hace nada: hay que agregar otro."
+  siFalta: "Si el proceso muere entre los dos pasos, quedaría aplicado y sin anotar."
+
+- archivo: 001_inicial.sql
+  ruta: "CREATE TABLE funciones"
+  titulo: "Los asientos libres, guardados"
+  texto: "Se podrían contar sumando reservas. Guardarlos da una fila que tomar, que es lo que ordena a los compradores."
+  siFalta: "Habría que sumar y bloquear todas las reservas en cada compra."
+
+- archivo: 001_inicial.sql
+  ruta: "CREATE TABLE funciones.libres"
+  titulo: "Una red de seguridad"
+  texto: "El CHECK de más abajo impide que baje de cero. Ojo: no evita la falla 1, porque ahí el número escrito es válido, solo que equivocado."
+  siFalta: "Un error en el código podría dejar números negativos."
+
+- archivo: 001_inicial.sql
+  ruta: "CREATE TABLE reservas.id"
+  titulo: "Un id que no se adivina"
+  texto: "uuidv7 viene en PostgreSQL 18. Empieza con la hora, así que las filas nuevas quedan juntas en el índice."
+  siFalta: "Con números seguidos, cualquiera sabe cuántas reservas hay y puede probar con la siguiente."
+
+- archivo: 001_inicial.sql
+  ruta: "CREATE TABLE reservas.clave"
+  titulo: "Única, o vacía"
+  texto: "UNIQUE es lo que de verdad impide el duplicado. Varias filas con NULL no chocan entre sí."
+  siFalta: "Dos peticiones iguales y simultáneas pasarían las dos."
+
+- archivo: 001_inicial.sql
+  ruta: "CREATE INDEX reservas_funcion"
+  titulo: "El índice que se olvida"
+  texto: "Para buscar las reservas de una función."
+  siFalta: "La base leería la tabla completa, y también al borrar una función."
+
+- archivo: main.go
+  ruta: "servir"
+  titulo: "Los plazos del servidor"
+  texto: "Sin ellos, un cliente que manda los datos muy lento ocupa una conexión para siempre. Go no trae ninguno puesto."
+  siFalta: "Unos pocos clientes lentos pueden agotar el servidor."
+
+- archivo: main.go
+  ruta: "apagar"
+  titulo: "Irse sin colgarle a nadie"
+  texto: "Primero deja de estar listo, después espera a que Kubernetes lo saque del Service, y al final termina lo que está en curso."
+  siFalta: "Se pierden peticiones en cada despliegue. Es la falla 5."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.strategy"
+  titulo: "Nunca con menos"
+  texto: "No apaga un pod viejo hasta que el nuevo esté listo."
+  siFalta: "Con 2 réplicas, Kubernetes redondea a 0 igual; al subir a 4 ya apagaría uno antes de tiempo."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.template.spec.initContainers"
+  titulo: "Migrar antes de servir"
+  texto: "Corre y termina antes que la API. Si falla, el pod no arranca y siguen los anteriores."
+  siFalta: "La versión nueva podría buscar una columna que todavía no existe."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.env"
+  titulo: "Configuración desde afuera"
+  texto: "$(CLAVE) se reemplaza con la variable de más arriba. Las claves salen de un Secret que crea make, y nunca pasan por Git."
+  siFalta: "Habría que construir una imagen por ambiente."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.readinessProbe"
+  titulo: "Lista: revisa la base"
+  texto: "Sin base no puede atender, así que sale del Service hasta que vuelva."
+  siFalta: "Seguiría recibiendo peticiones que solo puede rechazar."
+
+- archivo: api.yaml
+  ruta: "Deployment/spec.template.spec.containers.0.livenessProbe"
+  titulo: "Viva: no revisa la base"
+  texto: "Solo pregunta si el proceso responde. Reiniciar la API no arregla la base."
+  siFalta: "Si revisara la base, una caída corta reiniciaría todos los pods a la vez."

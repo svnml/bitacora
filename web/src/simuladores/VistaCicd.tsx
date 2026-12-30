@@ -15,7 +15,6 @@ export function VistaCicd({ e, enviar }: { e: Estado; enviar: (a: Accion) => voi
   return (
     <section className="simulador" aria-labelledby="t-simulador">
       <h1 id="t-simulador">Rompe algo y mira qué trabajo lo detecta</h1>
-      <p className="sim-intro">Compara un pull request con un push a main: solo uno publica.</p>
 
       <div className="sim-filas">
         <span>Evento</span>

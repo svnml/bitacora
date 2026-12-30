@@ -2,9 +2,10 @@
 export type Evento = 'pr' | 'main'
 export const TRABAJOS = [
   { id: 'web', hace: 'Tipos y pruebas de la web', necesita: [], dura: 3 },
-  { id: 'colas', hace: 'Pruebas e imagen de Go', necesita: [], dura: 3 },
+  { id: 'colas', hace: 'Consumidor en Go, e imagen', necesita: [], dura: 3 },
+  { id: 'api', hace: 'API en Go, con PostgreSQL', necesita: [], dura: 3 },
   { id: 'manifiestos', hace: 'YAML, workflow y alertas', necesita: [], dura: 2 },
-  { id: 'imagen', hace: 'Construye y busca vulnerabilidades', necesita: ['web', 'colas', 'manifiestos'], dura: 5 },
+  { id: 'imagen', hace: 'Construye y busca vulnerabilidades', necesita: ['web', 'colas', 'api', 'manifiestos'], dura: 5 },
   { id: 'prueba', hace: 'Despliega en un clúster temporal', necesita: ['imagen'], dura: 6 },
   { id: 'publicar', hace: 'Sube la imagen al registro', necesita: ['prueba'], dura: 2 },
 ] as const

@@ -16,6 +16,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [GitOps](labs/gitops/README.md) (Argo CD, in-cluster Git server) | Ready |
 | [Helm](labs/helm/README.md) (own chart, two environments, rollbacks) | Ready |
 | [Terraform](labs/terraform/README.md) (own module, remote state, tests) | Ready |
+| [Go API](labs/api/README.md) (Gin, PostgreSQL, concurrency) | Ready |
 | [Blind troubleshooting](labs/diagnostico/README.md) (12 random faults, hints, automatic check) | Ready |
 
 ## Run it
@@ -44,6 +45,8 @@ make desplegar LAB=gitops           # Argo CD syncing from a local Git repositor
 make caso                           # Break a small system at random and go find out why
 make desplegar LAB=helm             # one chart, installed for staging and production
 make desplegar LAB=terraform        # per-team namespaces, quotas and access
+make desplegar LAB=api              # Gin and PostgreSQL, sells seats without overselling
+make probar-api                     # test it against a real, temporary PostgreSQL
 make probar-alertas                 # unit-test the alert rules, no cluster needed
 make revisar                        # validate workflows, manifests, the Helm chart, Terraform and alert rules
 make ci-local                       # run the GitHub Actions workflow locally with act
@@ -53,7 +56,7 @@ make abajo    # delete the cluster
 ## How it works
 
 - `labs/<name>/manifests/` holds the manifests that are actually deployed.
-- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`, to a Go function, or to a Terraform block. The site resolves line numbers from the file itself, and a test fails if a path stops existing.
+- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`, to a Go function, a Terraform block, or a SQL table. The site resolves line numbers from the file itself, and a test fails if a path stops existing.
 - `labs/<name>/README.md` is the study guide, readable here or on the site.
 - `web/` is the React app. It is also the workload the Deployment lab runs.
 

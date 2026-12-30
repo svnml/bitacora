@@ -1,6 +1,7 @@
 # La versión de la imagen se lee del manifiesto, para no escribirla en dos lugares.
 IMAGEN  := $(shell sed -n 's/.*image: \(bitacora-web:.*\)/\1/p' labs/deployment/manifests/deployment.yaml)
 IMAGEN_COLAS := $(shell sed -n 's/.*image: \(bitacora-colas:.*\)/\1/p' labs/colas/manifests/consumidor.yaml)
+IMAGEN_API := $(shell sed -n 's/.*image: \(bitacora-entradas:.*\)/\1/p' labs/api/manifests/api.yaml | head -1)
 IMAGEN_GIT := $(shell sed -n 's/.*image: \(bitacora-git:.*\)/\1/p' labs/gitops/manifests/git.yaml | head -1)
 KUBECTL := kubectl --context k3d-bitacora
 
@@ -27,6 +28,8 @@ NS_diagnostico    := cafeteria
 CARGA_diagnostico := deployment/almacen deployment/menu deployment/web deployment/cliente
 NS_helm    := libreria-produccion
 CARGA_helm := deployment/libreria
+NS_api    := entradas
+CARGA_api := statefulset/postgres deployment/api deployment/cliente
 NS_terraform    := terraform
 CARGA_terraform :=
 NS    := $(NS_$(LAB))
@@ -34,7 +37,7 @@ CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api construir-api probar-api escanear-api api clave-api revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -101,6 +104,22 @@ $(HELM):
 	echo "$(HELM_SHA256)  $@.tar.gz" | sha256sum -c -
 	tar -xzOf $@.tar.gz linux-amd64/helm > $@.tmp && chmod +x $@.tmp && mv $@.tmp $@ && rm $@.tar.gz
 
+# Si tienes Go, compila en tu máquina y reemplaza con eso la etapa "build" del Dockerfile. Con el clúster
+# encendido, compilar dentro de Docker puede dejarlo sin memoria.
+construir-api:
+	@mkdir -p .herramientas/api-build
+	@if command -v go >/dev/null; then \
+	  (cd labs/api/app && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags='-s -w' -o $(CURDIR)/.herramientas/api-build/entradas .) && \
+	  docker build -q -t $(IMAGEN_API) --build-context build=.herramientas/api-build labs/api/app; \
+	else docker build -t $(IMAGEN_API) labs/api/app; fi
+
+# La clave de la base y el token se inventan aquí y viven solo en el clúster.
+requisitos-api: construir-api
+	k3d image import $(IMAGEN_API) -c bitacora
+	@$(KUBECTL) apply -f labs/api/manifests/namespace.yaml
+	@$(KUBECTL) -n entradas get secret entradas >/dev/null 2>&1 || \
+	  $(KUBECTL) -n entradas create secret generic entradas --from-literal=clave="$$(openssl rand -hex 16)" --from-literal=token="$$(openssl rand -hex 16)"
+
 requisitos-helm: $(HELM)
 
 requisitos-terraform:
@@ -133,8 +152,8 @@ requisitos-statefulset:
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm o terraform."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform api,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm, terraform o api."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	elif [ -d labs/$(LAB)/chart ]; then $(KUBECTL) apply -f labs/$(LAB)/manifests/ && for a in pruebas produccion; do \
 	  $(HELM) --kube-context k3d-bitacora upgrade --install libreria labs/$(LAB)/chart -n libreria-$$a \
@@ -155,6 +174,9 @@ else ifeq ($(LAB),ingress)
 else ifeq ($(LAB),gitops)
 	@echo "Argo CD: http://localhost:8081  Usuario: admin  Clave: make clave-argocd"; echo "Ctrl+C para cerrar."
 	@$(KUBECTL) -n argocd port-forward service/argocd-server 8081:80 >/dev/null
+else ifeq ($(LAB),api)
+	@echo "API: http://localhost:8083/v1/funciones  Token: make clave-api"; echo "Ctrl+C para cerrar."
+	@$(KUBECTL) -n entradas port-forward service/api 8083:80 >/dev/null
 else
 	$(KUBECTL) -n bitacora port-forward service/web 8088:80
 endif
@@ -164,6 +186,22 @@ sql: ## Consulta la base del lab de StatefulSet, por ejemplo SQL="select * from 
 
 cola: ## Maneja el lab de colas, por ejemplo ORDEN="enviar pedido 5"
 	@$(KUBECTL) -n colas exec deployment/consumidor -- /colas $(ORDEN)
+
+api: ## Lanza muchas peticiones al lab de APIs, por ejemplo ORDEN="carga reservar 50 1"
+	@$(KUBECTL) -n entradas exec deployment/cliente -- /entradas $(ORDEN)
+
+clave-api: ## Muestra el token del lab de APIs
+	@$(KUBECTL) -n entradas get secret entradas -o jsonpath='{.data.token}' | base64 -d; echo
+
+# Las pruebas se compilan aquí y corren junto a un PostgreSQL temporal, compartiendo su red: así no se abre ningún puerto.
+probar-api: ## Prueba la API de Go contra un PostgreSQL temporal, sin clúster
+	@rm -rf .herramientas/api && mkdir -p .herramientas/api
+	cd labs/api/app && go vet ./... && go test ./dominio ./web && CGO_ENABLED=0 go test -c -o $(CURDIR)/.herramientas/api/ ./postgres
+	@docker rm -f bitacora-prueba-pg >/dev/null 2>&1 || true
+	@docker run -d --rm --name bitacora-prueba-pg --tmpfs /var/lib/postgresql -e POSTGRES_PASSWORD=prueba \
+	  -v $(CURDIR)/.herramientas/api:/pruebas:ro postgres:18.7-alpine >/dev/null
+	@trap 'docker rm -f bitacora-prueba-pg >/dev/null' EXIT; docker exec -e BASE_PRUEBA=postgres://postgres:prueba@127.0.0.1:5432/postgres bitacora-prueba-pg \
+	  timeout 60 sh -c 'until pg_isready -q -h 127.0.0.1; do sleep 0.3; done; /pruebas/postgres.test -test.v'
 
 probar-colas: ## Prueba el consumidor de Go, sin clúster
 	cd labs/colas/app && go vet ./... && go test ./...
@@ -188,6 +226,9 @@ construir:
 
 escanear-colas:
 	@$(MAKE) --no-print-directory escanear IMAGEN=$(IMAGEN_COLAS)
+
+escanear-api:
+	@$(MAKE) --no-print-directory escanear IMAGEN=$(IMAGEN_API)
 
 escanear: ## Busca vulnerabilidades graves con parche disponible en la imagen
 	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v bitacora-trivy:/root/.cache $(TRIVY) image \
