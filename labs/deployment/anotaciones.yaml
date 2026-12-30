@@ -1,0 +1,152 @@
+# Explicaciones del código. Cada "ruta" apunta a un campo real del manifiesto:
+# la web calcula las líneas sola y una prueba falla si la ruta deja de existir.
+
+- archivo: deployment.yaml
+  ruta: spec.replicas
+  titulo: Cuántas copias quieres
+  texto: Declaras un resultado, no una orden. El controlador compara este número con los pods que existen y crea o borra hasta que coincidan. Por eso un pod borrado a mano reaparece.
+  siFalta: Kubernetes usa 1. Con una sola réplica, si se cae el nodo hay corte hasta que el pod arranque en otro.
+
+- archivo: deployment.yaml
+  ruta: spec.revisionHistoryLimit
+  titulo: Cuántas versiones anteriores conservar
+  texto: Cada versión deja un ReplicaSet en cero réplicas. Son los que permiten volver atrás con "kubectl rollout undo".
+  siFalta: Se guardan 10. Con 0 no podrías usar "rollout undo".
+
+- archivo: deployment.yaml
+  ruta: spec.progressDeadlineSeconds
+  titulo: Cuánto esperar antes de declarar el despliegue fallido
+  texto: Si pasan 60 segundos sin avances, el Deployment se marca con ProgressDeadlineExceeded. Eso hace fallar a "kubectl rollout status", y con él a tu pipeline.
+  siFalta: Espera 600 segundos. Kubernetes solo avisa; no vuelve atrás por su cuenta.
+
+- archivo: deployment.yaml
+  ruta: spec.strategy
+  titulo: Cómo se reemplaza una versión por otra
+  texto: maxSurge 1 permite un pod extra durante el cambio y maxUnavailable 0 prohíbe bajar de 3 disponibles. Primero entra uno nuevo; cuando está listo, sale uno antiguo.
+  siFalta: Ambos valores son 25 %. Con 3 réplicas se redondea a 1 extra y 0 no disponibles, igual que aquí, pero con más réplicas ya no lo sería. Escribirlo deja clara la intención.
+
+- archivo: deployment.yaml
+  ruta: spec.selector
+  titulo: Qué pods le pertenecen
+  texto: El Deployment reconoce sus pods por etiquetas, no por nombre. Tiene que coincidir con las etiquetas de template y no se puede cambiar después de crearlo.
+  siFalta: Es obligatorio; la API rechaza el manifiesto. Si no coincide con template, también.
+
+- archivo: deployment.yaml
+  ruta: spec.template
+  titulo: El molde de cada pod
+  texto: Todo lo que hay dentro describe un pod. Cambiar cualquier cosa aquí crea un ReplicaSet nuevo y empieza un despliegue. Cambiar replicas no, porque está fuera del molde.
+  siFalta: Es obligatorio.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.automountServiceAccountToken
+  titulo: Sin credenciales del clúster
+  texto: Esta web no habla con la API de Kubernetes, así que no recibe un token. Si alguien compromete el contenedor, tiene una credencial menos que robar.
+  siFalta: Cada pod recibe un token montado, aunque no lo use.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.terminationGracePeriodSeconds
+  titulo: Tiempo para cerrar con calma
+  texto: Al borrar un pod se ejecuta preStop, llega SIGTERM y el proceso tiene 30 segundos en total. Después llega SIGKILL. La espera de preStop consume parte de ese tiempo.
+  siFalta: También son 30. Súbelo si tu app procesa trabajos largos, como un consumidor de SQS.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.securityContext
+  titulo: Quién ejecuta el proceso
+  texto: El proceso corre como el usuario 101, nunca como root, y con el filtro de llamadas al sistema del runtime. El namespace exige el perfil "restricted", que rechaza pods sin esto.
+  siFalta: Manda el usuario de la imagen, que muchas veces es root. En este namespace, los pods no se crearían.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.topologySpreadConstraints
+  titulo: Repartir réplicas entre nodos
+  texto: Intenta que la diferencia de pods entre nodos no pase de 1. ScheduleAnyway lo trata como preferencia; DoNotSchedule dejaría pods en Pending si no se puede cumplir.
+  siFalta: El planificador reparte con criterios propios, más laxos. Con pocas réplicas podrías terminar con todas en un nodo, algo riesgoso con instancias Spot.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.image
+  titulo: Qué versión corre
+  texto: Una etiqueta fija por versión. Al cambiarla empieza un despliegue. En producción conviene además fijar el digest (@sha256), porque una etiqueta se puede volver a publicar con otro contenido.
+  siFalta: Es obligatoria en un Deployment. Con ":latest" no sabrías qué corre ni podrías volver atrás con certeza.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.imagePullPolicy
+  titulo: Cuándo descargar la imagen
+  texto: La imagen se construye en tu máquina y se copia a los nodos con "k3d image import". IfNotPresent usa esa copia en vez de buscarla en un registro.
+  siFalta: Con una etiqueta fija ya es IfNotPresent. Con ":latest" sería Always, y aquí fallaría con ErrImagePull.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.ports
+  titulo: Un nombre para el puerto
+  texto: Declararlo no abre nada; el contenedor ya escucha en 8080. Lo útil es el nombre "http", que usan las probes y el Service. Si cambia el número, se edita solo aquí.
+  siFalta: Funcionaría igual, pero habría que repetir 8080 en cada lugar.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.resources
+  titulo: Cuánto reserva y cuánto puede usar
+  texto: requests es lo que el planificador reserva en el nodo. limits es el techo. Si pasa el límite de memoria, el contenedor muere con OOMKilled. No hay límite de CPU a propósito, porque excederlo frena el proceso aunque el nodo esté libre.
+  siFalta: El pod queda como BestEffort, el primero en ser expulsado si falta memoria. Y sin requests, el autoescalado por CPU no puede calcular porcentajes.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.startupProbe
+  titulo: ¿Ya arrancó?
+  texto: Da hasta 30 segundos para arrancar. Mientras no pase, las otras dos probes esperan.
+  siFalta: Una app lenta podría ser reiniciada por la livenessProbe antes de terminar de arrancar, una y otra vez.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.readinessProbe
+  titulo: ¿Puede recibir tráfico?
+  texto: Si falla, el pod sale del Service pero no se reinicia. También frena el despliegue, porque un pod nuevo que no está listo no reemplaza a uno antiguo.
+  siFalta: El pod recibe tráfico apenas arranca el proceso, y una versión rota puede reemplazar por completo a la sana.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.livenessProbe
+  titulo: ¿Hay que reiniciarlo?
+  texto: Si falla 3 veces seguidas, kubelet reinicia el contenedor. No debe consultar la base de datos ni otros servicios, porque una caída ajena reiniciaría todos tus pods a la vez.
+  siFalta: Un proceso colgado que no termina se queda así hasta que alguien lo note.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.lifecycle
+  titulo: Esperar antes de apagarse
+  texto: Cuando un pod termina, ocurren dos cosas a la vez, su salida del Service y su apagado. Estos 5 segundos dan tiempo a que los nodos dejen de enviarle tráfico.
+  siFalta: Algunas peticiones pueden llegar a un proceso ya cerrado y fallar en cada despliegue.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.securityContext
+  titulo: Qué puede hacer el contenedor
+  texto: No puede ganar privilegios, no puede escribir en su propio disco y no tiene capacidades de Linux. nginx escucha en 8080, un puerto que no requiere permisos especiales.
+  siFalta: El contenedor queda con las capacidades por defecto del runtime y puede modificar sus archivos.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.containers.0.volumeMounts
+  titulo: El único lugar donde puede escribir
+  texto: Con el disco en solo lectura, nginx aún necesita guardar su PID y archivos temporales. Para eso se monta /tmp.
+  siFalta: nginx no arranca y el pod entra en CrashLoopBackOff.
+
+- archivo: deployment.yaml
+  ruta: spec.template.spec.volumes
+  titulo: Espacio temporal del pod
+  texto: Un emptyDir nace vacío con el pod y desaparece con él. El límite de 16Mi evita que llene el disco del nodo.
+  siFalta: El montaje de /tmp no tendría a qué apuntar y la API rechazaría el manifiesto.
+
+- archivo: service.yaml
+  ruta: spec.type
+  titulo: Solo accesible dentro del clúster
+  texto: ClusterIP da una IP interna estable y el nombre DNS "web.bitacora". Los pods cambian de IP cada vez que se recrean; el Service no.
+  siFalta: ClusterIP ya es el valor por defecto. LoadBalancer pediría un balanceador a la nube, con su costo.
+
+- archivo: service.yaml
+  ruta: spec.selector
+  titulo: A qué pods envía tráfico
+  texto: El Service no conoce al Deployment. Busca pods con esta etiqueta y usa solo los que están listos.
+  siFalta: No habría endpoints. Un error de tipeo aquí produce lo mismo, y es una causa clásica de un Service que no responde con todos los pods sanos.
+
+- archivo: service.yaml
+  ruta: spec.ports
+  titulo: Del puerto 80 al puerto "http"
+  texto: port es donde escucha el Service y targetPort es el puerto del pod, buscado por nombre en el Deployment.
+  siFalta: Es obligatorio. Si omites solo targetPort, se usa el mismo número de port, y aquí nadie escucha en el 80.
+
+- archivo: namespace.yaml
+  ruta: metadata.labels
+  titulo: Reglas de seguridad del namespace
+  texto: Pod Security Admission revisa cada pod al crearse. "restricted" exige no usar root, soltar capacidades y definir seccomp.
+  siFalta: Se aceptaría cualquier pod, incluso uno privilegiado.

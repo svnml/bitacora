@@ -1,0 +1,35 @@
+# Bitácora
+
+A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable manifests with an interactive page that explains them block by block, plus failures to provoke and diagnose. Content is in Spanish.
+
+| Lab | Status |
+|---|---|
+| [Deployment](labs/deployment/README.md) | Ready |
+| DaemonSet, Observability, Ingress with TLS, CI/CD | Planned |
+
+## Run it
+
+Web only (Node 22):
+
+```bash
+make dev
+```
+
+On a local three-node cluster (Docker, [k3d](https://k3d.io), kubectl):
+
+```bash
+make arriba   # create cluster, build image, deploy
+make abrir    # http://localhost:8088
+make abajo    # delete the cluster
+```
+
+## How it works
+
+- `labs/<name>/manifests/` holds the manifests that are actually deployed.
+- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`. The site resolves line numbers from the manifest itself, and a test fails if a path stops existing.
+- `labs/<name>/README.md` is the study guide, readable here or on the site.
+- `web/` is the React app. It is also the workload the Deployment lab runs.
+
+## Authorship
+
+Built with Claude Code as a study project: Claude wrote the code and guides under my direction, and I use them to practice and extend the labs. AI-assisted commits carry a `Co-Authored-By` line.

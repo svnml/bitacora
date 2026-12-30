@@ -1,0 +1,21 @@
+# Clúster local: 1 nodo de control y 2 de trabajo.
+# Dos workers permiten ver cómo se reparten las réplicas y qué pasa al vaciar un nodo.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: bitacora
+servers: 1
+agents: 2
+image: rancher/k3s:v1.37.4-k3s1
+options:
+  k3d:
+    wait: true
+    timeout: 120s
+  k3s:
+    extraArgs:
+      # El Ingress se verá en su propio lab; sin Traefik ahorramos memoria.
+      - arg: --disable=traefik
+        nodeFilters: [server:*]
+      # Reserva el nodo de control: las cargas van a los workers.
+      - arg: --node-taint=node-role.kubernetes.io/control-plane=true:NoSchedule
+        nodeFilters: [server:*]
