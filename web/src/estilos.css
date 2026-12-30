@@ -210,8 +210,8 @@ button:disabled { cursor: default; color: var(--tenue); }
 .nota { color: var(--tenue); }
 
 .pagina[data-fija='true'] { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0.3rem; }
-.pagina[data-fija='true'] .sigue { margin-top: 0.4rem; }
-.codigo { flex: 1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / auto 1fr; gap: 0.5rem 1.2rem; align-items: center; }
+.pagina[data-fija='true'] .sigue { margin: 0; }
+.codigo { flex: 1; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / auto 1fr; gap: 0.5rem 1.2rem; align-items: center; }
 .archivos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .codigo-partes { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.2rem; grid-column: 1 / -1; height: 100%; min-height: 0; }
 .lineas { border: 2px solid var(--tenue); overflow: auto; padding: 0.4rem 0; line-height: 1.05; scrollbar-color: var(--tenue) transparent; }
@@ -226,12 +226,15 @@ button:disabled { cursor: default; color: var(--tenue); }
 .y-comentario { color: var(--tenue); }
 .alertas [data-estado='activa'] strong { color: inherit; }
 .linea[data-activa='true'] :is(span, button) { color: var(--negro); }
+.codigo-pie { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1.2rem; align-items: center; grid-column: 1 / -1; }
 .explicacion { overflow-y: auto; min-height: 0; scrollbar-color: var(--tenue) transparent; }
 .explicacion h2 { margin-top: 0.2rem; }
 .explicacion h3 { margin-top: 0.8rem; font-size: 1rem; }
 .explicacion h3 + p { margin-top: 0; }
 .ruta { color: var(--tenue); margin: 0; overflow-wrap: anywhere; line-height: 1; }
-.pasos { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.8rem; }
+.pasos { display: flex; align-items: center; gap: 0.7rem; }
+/* Ancho fijo: al pasar de 9 a 10 la flecha derecha no se corre. */
+.pasos span { min-width: 8ch; text-align: center; }
 
 .guia :is(ul, ol, details) { max-width: 80ch; }
 /* Las fallas se muestran de a una, para no recorrer una página larga. */
@@ -300,6 +303,7 @@ button:disabled { cursor: default; color: var(--tenue); }
   .alertas li > :nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
   .codigo h1 { position: absolute; clip-path: inset(50%); }
   .archivos button { padding-inline: 0.3rem; }
+  .codigo-pie { grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
   .codigo-partes { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); gap: 0.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; } }

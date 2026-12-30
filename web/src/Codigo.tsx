@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { bloquesDe, type Lab } from './labs'
 import { colorear } from './yaml'
 
 export type Seleccion = { archivo: string; bloque: number }
 
-export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Seleccion; elegir: (s: Seleccion) => void }) {
+type Props = { lab: Lab; seleccion: Seleccion; elegir: (s: Seleccion) => void; pie?: ReactNode }
+
+export function Codigo({ lab, seleccion, elegir, pie }: Props) {
   const { archivo, bloque: elegida } = seleccion
   const setElegida = (bloque: number) => elegir({ archivo, bloque })
   const { fuente } = lab.archivos.find((a) => a.nombre === archivo)!
@@ -14,8 +16,10 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
 
   // Al elegir desde la terminal o los botones, la línea puede estar fuera de la vista.
   const lineas = useRef<HTMLDivElement>(null)
+  const explicacion = useRef<HTMLElement>(null)
   useEffect(() => {
     lineas.current?.querySelector('.linea[data-activa="true"]')?.scrollIntoView({ block: 'nearest', inline: 'start' })
+    if (explicacion.current) explicacion.current.scrollTop = 0
   }, [archivo, elegida])
 
   /** El bloque más específico que contiene la línea. */
@@ -57,7 +61,7 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
           })}
         </div>
 
-        <aside className="explicacion">
+        <aside className="explicacion" ref={explicacion}>
           <div aria-live="polite">
             <p className="ruta">{actual.ruta.replace(/\.(\d+)/g, '[$1]')}</p>
             <h2>{actual.titulo}</h2>
@@ -65,12 +69,17 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
             <h3>Si no lo pones</h3>
             <p>{actual.siFalta}</p>
           </div>
-          <div className="pasos">
-            <button disabled={elegida === 0} onClick={() => setElegida(elegida - 1)}>Anterior</button>
-            <span>{elegida + 1} de {bloques.length}</span>
-            <button disabled={elegida === bloques.length - 1} onClick={() => setElegida(elegida + 1)}>Siguiente</button>
-          </div>
         </aside>
+      </div>
+
+      {/* Fuera de la explicación, para que las flechas no se muevan con el largo del texto. */}
+      <div className="codigo-pie">
+        <div>{pie}</div>
+        <div className="pasos" role="group" aria-label="Recorrer la explicación">
+          <button aria-label="Anterior" disabled={elegida === 0} onClick={() => setElegida(elegida - 1)}>&lt;</button>
+          <span>{elegida + 1} de {bloques.length}</span>
+          <button aria-label="Siguiente" disabled={elegida === bloques.length - 1} onClick={() => setElegida(elegida + 1)}>&gt;</button>
+        </div>
       </div>
     </section>
   )

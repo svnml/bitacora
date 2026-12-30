@@ -132,6 +132,7 @@ function App() {
   const elegir = (s: Seleccion) => { if (lab) setSelecciones((x) => ({ ...x, [lab.id]: s })) }
   const irA = (id: IdSeccion, n = 0) => { if (lab && rutaDe(lab.id, id, n) !== pathname) navegar(rutaDe(lab.id, id, n)) }
   const sigue = seccion && secciones[secciones.indexOf(seccion) + 1]
+  const enlace = lab && sigue && <p className="sigue">Sigue con: <Link to={rutaDe(lab.id, sigue.id)}>{sigue.nombre}</Link></p>
 
   return (
     <div className="monitor" data-efecto={efecto}>
@@ -150,9 +151,9 @@ function App() {
                 lab.id === 'daemonset' ? <VistaDaemonSet e={ds} enviar={enviarDS} />
                 : lab.id === 'observabilidad' ? <VistaObservabilidad e={o} enviar={enviarO} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
-              {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} />}
+              {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
-              {sigue && <p className="sigue">Sigue con: <Link to={rutaDe(lab.id, sigue.id)}>{sigue.nombre}</Link></p>}
+              {seccion.id !== 'codigo' && enlace}
             </>
           ) : existe ? <Inicio /> : (
             <div><h1>Esta página no existe</h1><p><Link to="/">Ver todos los labs</Link></p></div>
