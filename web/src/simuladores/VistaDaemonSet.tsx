@@ -1,12 +1,11 @@
-import { BotonPod, Leyenda, Registro } from './comun'
+import { BotonPod, Nota, Registro } from './comun'
 import { admite, deseados, listos, MAX_NODOS, type Accion, type Estado } from './daemonset'
 
 export function VistaDaemonSet({ e, enviar }: { e: Estado; enviar: (a: Accion) => void }) {
 
   return (
     <section className="simulador" aria-labelledby="t-simulador">
-      <div className="ancho">
-        <h2 id="t-simulador">Pruébalo: agrega un nodo o quita la toleration</h2>
+        <h1 id="t-simulador">Agrega un nodo o quita la toleration</h1>
         <p className="sim-intro">Aquí no hay réplicas que ajustar: cada nodo recibe un pod. Haz clic en uno para borrarlo, o usa <code>kubectl</code> en la terminal.</p>
 
         <div className="sim-controles">
@@ -38,8 +37,7 @@ export function VistaDaemonSet({ e, enviar }: { e: Estado; enviar: (a: Accion) =
           </div>
           <Registro eventos={e.eventos} />
         </div>
-        <Leyenda />
-      </div>
+        <Nota />
     </section>
   )
 }

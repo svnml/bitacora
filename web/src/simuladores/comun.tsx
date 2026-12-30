@@ -77,8 +77,7 @@ export function BotonPod({ nombre, fase, borrar }: { nombre: string; fase: Fase;
     <button className="pod" data-fase={fase} disabled={fase === 'terminando'} onClick={borrar}
       aria-label={`Borrar el pod ${nombre}, estado: ${estados[fase]}`}>
       <Sprite fase={fase} />
-      <span className="pod-id">{nombre}</span>
-      <span>{estados[fase]}</span>
+      <span className="pod-texto"><span className="pod-id">{nombre}</span><span>{estados[fase]}</span></span>
     </button>
   )
 }
@@ -86,19 +85,10 @@ export function BotonPod({ nombre, fase, borrar }: { nombre: string; fase: Fase;
 export function Registro({ eventos }: { eventos: Evento[] }) {
   return (
     <div className="registro">
-      <h3>Qué hizo el controlador</h3>
+      <h2>Qué hizo el controlador</h2>
       <ol aria-live="polite">{eventos.map((ev) => <li key={ev.n}>{ev.texto}</li>)}</ol>
     </div>
   )
 }
 
-export function Leyenda() {
-  return (
-    <>
-      <ul className="leyenda">
-        {(Object.keys(estados) as Fase[]).map((f) => <li key={f}><Sprite fase={f} />{estados[f]}</li>)}
-      </ul>
-      <p className="nota">Es una simulación simplificada en tu navegador; no toca el clúster.</p>
-    </>
-  )
-}
+export const Nota = () => <p className="nota">Es una simulación simplificada en tu navegador; no toca el clúster.</p>

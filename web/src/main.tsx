@@ -1,19 +1,33 @@
 import '@fontsource/vt323'
-import { marked } from 'marked'
 import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { BRILLO_MAX, Controles } from './Controles'
 import { Codigo, type Seleccion } from './Codigo'
 import { labs, pendientes, type Lab } from './labs'
+import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
 import { useReloj } from './simuladores/comun'
 import * as DS from './simuladores/daemonset'
 import * as D from './simuladores/deployment'
 import { VistaDaemonSet } from './simuladores/VistaDaemonSet'
 import { VistaDeployment } from './simuladores/VistaDeployment'
-import { normal } from './terminal/comandos'
 import { Terminal } from './terminal/Terminal'
 import './estilos.css'
+
+const LETRAS = [0.9, 1, 1.15, 1.3, 1.5]
+
+const rutaDe = (lab: string, seccion: IdSeccion = 'que-es', parte = 0) =>
+  `/labs/${lab}/${seccion}${parte ? `/${parte}` : ''}`
+
+/** /labs/<lab>/<sección>/<parte>. Sin parte se abre la introducción, así /romper/4 es la falla 4. */
+function leerRuta(pathname: string) {
+  const [, raiz, idLab, idSeccion, parte, ...sobra] = pathname.replace(/\/$/, '').split('/')
+  if (!raiz) return { lab: null, seccion: null, parte: 0, existe: true }
+  const lab = raiz === 'labs' ? labs.find((l) => l.id === idLab) : undefined
+  const seccion = idSeccion ? secciones.find((s) => s.id === idSeccion) : secciones[0]
+  if (!lab || !seccion || sobra.length) return { lab: null, seccion: null, parte: 0, existe: false }
+  return { lab, seccion, parte: Math.max(0, Math.trunc(Number(parte)) || 0), existe: true }
+}
 
 function Inicio() {
   return (
@@ -22,7 +36,7 @@ function Inicio() {
       <p className="bajada">Kubernetes y DevOps sobre archivos reales que puedes levantar en tu máquina, romper y volver a arreglar.</p>
       <ul className="indice">
         {labs.map((l) => (
-          <li key={l.id}><Link to={`/labs/${l.id}`}><strong>{l.titulo}</strong><span>{l.resumen}</span></Link></li>
+          <li key={l.id}><Link to={rutaDe(l.id)}><strong>{l.titulo}</strong><span>{l.resumen}</span></Link></li>
         ))}
         {pendientes.map((l) => (
           <li key={l.titulo} className="pendiente"><strong>{l.titulo}</strong><span>{l.resumen} Aún no está escrito.</span></li>
@@ -32,22 +46,64 @@ function Inicio() {
   )
 }
 
-function Guia({ lab }: { lab: Lab }) {
-  // La guía es un archivo del propio repo, no contenido de usuarios. El título ya lo pone la página.
-  const html = useMemo(() => marked.parse(lab.guia.replace(/^# .*\n/, '')) as string, [lab])
-  return <article className="guia" dangerouslySetInnerHTML={{ __html: html }} />
+function Guia({ lab, seccion, parte }: { lab: Lab; seccion: Seccion; parte: number }) {
+  // La guía es un archivo del propio repo, no contenido de usuarios.
+  const c = useMemo(() => capitulo(lab, seccion.guia!)!, [lab, seccion])
+  const actual = Math.min(parte, c.partes.length - 1)
+  return (
+    <article className="guia">
+      <h1>{c.titulo}</h1>
+      {c.partes.length > 1 && (
+        <nav className="partes" aria-label={c.titulo}>
+          {c.partes.map((p, i) => (
+            <Link key={p.titulo} to={rutaDe(lab.id, seccion.id, i)} aria-current={i === actual ? 'step' : undefined}>{p.titulo}</Link>
+          ))}
+        </nav>
+      )}
+      <div key={`${lab.id}${seccion.id}${actual}`} dangerouslySetInnerHTML={{ __html: c.partes[actual]!.html }} />
+    </article>
+  )
+}
+
+function Menu({ lab, letra, ponerLetra }: { lab: Lab | null; letra: number; ponerLetra: (n: number) => void }) {
+  return (
+    <nav className="menu" aria-label="Contenido">
+      <ul>
+        <li><NavLink to="/" end>Inicio</NavLink></li>
+        {labs.map((l) => (
+          <li key={l.id}>
+            <Link to={rutaDe(l.id)} className="menu-lab" data-abierto={l === lab}>{l.titulo}</Link>
+            {l === lab && (
+              <ul>{secciones.map((s) => <li key={s.id}><NavLink to={rutaDe(l.id, s.id)}>{s.nombre}</NavLink></li>)}</ul>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="letra" role="group" aria-label="Tamaño de letra">
+        Letra
+        <button aria-label="Achicar la letra" disabled={letra === 0} onClick={() => ponerLetra(letra - 1)}>A-</button>
+        <button aria-label="Agrandar la letra" disabled={letra === LETRAS.length - 1} onClick={() => ponerLetra(letra + 1)}>A+</button>
+      </div>
+    </nav>
+  )
 }
 
 const primera = (lab: Lab): Seleccion => ({ archivo: lab.archivos[0]!.nombre, bloque: 0 })
 
+function guardado(clave: string, defecto: number, max: number) {
+  const n = Number(localStorage.getItem(clave) ?? NaN)
+  return Number.isInteger(n) && n >= 0 && n <= max ? n : defecto
+}
+
 function App() {
   const { pathname } = useLocation()
   const navegar = useNavigate()
-  const lab = labs.find((l) => pathname === `/labs/${l.id}`) ?? null
+  const { lab, seccion, parte, existe } = leerRuta(pathname)
   const pagina = useRef<HTMLElement>(null)
 
   const [efecto, setEfecto] = useState(() => localStorage.getItem('crt') !== 'off')
-  const [brillo, setBrillo] = useState(() => Math.min(BRILLO_MAX, Math.max(1, Number(localStorage.getItem('brillo')) || 6)))
+  const [brillo, setBrillo] = useState(() => guardado('brillo', 6, BRILLO_MAX) || 6)
+  const [letra, setLetra] = useState(() => guardado('letra', 1, LETRAS.length - 1))
   const [encendido, setEncendido] = useState(true)
   const [selecciones, setSelecciones] = useState<Record<string, Seleccion>>({})
   const seleccion = lab && (selecciones[lab.id] ?? primera(lab))
@@ -59,11 +115,18 @@ function App() {
 
   useEffect(() => { localStorage.setItem('crt', efecto ? 'on' : 'off') }, [efecto])
   useEffect(() => { localStorage.setItem('brillo', String(brillo)) }, [brillo])
-  useEffect(() => { document.title = lab ? `${lab.titulo} | Bitácora` : 'Bitácora' }, [lab])
+  useLayoutEffect(() => {
+    localStorage.setItem('letra', String(letra))
+    document.documentElement.style.setProperty('--letra', String(LETRAS[letra]))
+  }, [letra])
+  useEffect(() => {
+    document.title = lab && seccion ? `${seccion.nombre}, ${lab.titulo} | Bitácora` : 'Bitácora'
+  }, [lab, seccion])
   useLayoutEffect(() => { pagina.current?.scrollTo(0, 0) }, [pathname])
 
   const elegir = (s: Seleccion) => { if (lab) setSelecciones((x) => ({ ...x, [lab.id]: s })) }
-  const titulos = () => [...(pagina.current?.querySelectorAll('h2') ?? [])]
+  const irA = (id: IdSeccion, n = 0) => { if (lab && rutaDe(lab.id, id, n) !== pathname) navegar(rutaDe(lab.id, id, n)) }
+  const sigue = seccion && secciones[secciones.indexOf(seccion) + 1]
 
   return (
     <div className="monitor" data-efecto={efecto}>
@@ -73,40 +136,32 @@ function App() {
       </clipPath></svg>
       <div className="hueco" data-encendido={encendido}><div className="sombra" aria-hidden="true"><i /></div><div className="goma">
       <div className="tubo" data-encendido={encendido} inert={!encendido} style={{ filter: `brightness(${0.52 + brillo * 0.08})` }}>
-        <nav className="barra" aria-label="Labs">
-          <NavLink to="/" end>Inicio</NavLink>
-          {labs.map((l) => <NavLink key={l.id} to={`/labs/${l.id}`}>{l.titulo}</NavLink>)}
-        </nav>
+        <Menu lab={lab} letra={letra} ponerLetra={setLetra} />
 
-        <main className="pagina" ref={pagina} tabIndex={-1}>
-          {lab && seleccion ? (
+        <main className="pagina" ref={pagina} tabIndex={-1} data-fija={seccion?.id === 'codigo'}>
+          {lab && seccion && seleccion ? (
             <>
-              <header className="portada"><h1>{lab.titulo}</h1><p className="bajada">{lab.resumen}</p></header>
-              {lab.id === 'deployment' && <VistaDeployment e={d} enviar={enviarD} />}
-              {lab.id === 'daemonset' && <VistaDaemonSet e={ds} enviar={enviarDS} />}
-              <Codigo lab={lab} seleccion={seleccion} elegir={elegir} />
-              <Guia lab={lab} />
+              {seccion.id === 'simulador' && (lab.id === 'daemonset'
+                ? <VistaDaemonSet e={ds} enviar={enviarDS} /> : <VistaDeployment e={d} enviar={enviarD} />)}
+              {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} />}
+              {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
+              {sigue && <p className="sigue">Sigue con: <Link to={rutaDe(lab.id, sigue.id)}>{sigue.nombre}</Link></p>}
             </>
-          ) : pathname === '/' ? <Inicio /> : (
-            <div className="inicio"><h1>Esta página no existe</h1><p><Link to="/">Ver todos los labs</Link></p></div>
+          ) : existe ? <Inicio /> : (
+            <div><h1>Esta página no existe</h1><p><Link to="/">Ver todos los labs</Link></p></div>
           )}
         </main>
 
         <Terminal contexto={{
-          lab, seleccion, efecto,
+          lab, seccion: seccion?.id ?? null, seleccion, efecto, brillo,
           deployment: { e: d, enviar: enviarD },
           daemonset: { e: ds, enviar: enviarDS },
-          abrir: (id) => navegar(id ? `/labs/${id}` : '/'),
-          secciones: () => titulos().map((h) => h.textContent),
-          irA: (t) => titulos().find((h) => normal(h.textContent).includes(normal(t)))?.scrollIntoView(),
-          elegir: (s) => {
-            elegir(s)
-            // Espera a que React pinte la nueva selección antes de llevarla a la vista.
-            requestAnimationFrame(() => requestAnimationFrame(() =>
-              pagina.current?.querySelector('.linea[data-activa="true"]')?.scrollIntoView({ block: 'center' })))
-          },
+          abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
+          irA,
+          elegir: (s) => { elegir(s); irA('codigo') },
           ponerEfecto: setEfecto,
-          brillo, ponerBrillo: setBrillo,
+          ponerBrillo: setBrillo,
+          letra: letra + 1, letraMax: LETRAS.length, ponerLetra: (n) => setLetra(n - 1),
         }} />
       </div>
       </div></div>

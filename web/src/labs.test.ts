@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 import { labs } from './labs'
+import { capitulo, secciones } from './secciones'
 import { colorear, ubicar } from './yaml'
 
 describe.each(labs)('lab $id', (lab) => {
@@ -38,4 +39,14 @@ it.each(labs)('en $id, el Service y las etiquetas calzan con los pods', (lab) =>
   expect(etiquetas).toMatchObject(servicio.spec.selector)
   expect(etiquetas).toMatchObject(carga.spec.selector.matchLabels)
   expect(carga.spec.template.spec.containers[0].ports.map((p: { name: string }) => p.name)).toContain(servicio.spec.ports[0].targetPort)
+})
+
+it.each(labs)('la guía de $id tiene todos los capítulos y no pierde ninguno', (lab) => {
+  const deGuia = secciones.filter((s) => s.guia)
+  for (const s of deGuia) expect(capitulo(lab, s.guia!)?.partes.length, s.nombre).toBeGreaterThan(0)
+  expect(lab.guia.match(/^## /gm)).toHaveLength(deGuia.length)
+  const fallas = capitulo(lab, 'Cómo romperlo')!.partes
+  // El número de la dirección y de "ir romper N" es la posición: tiene que calzar con el título.
+  fallas.slice(1).forEach((f, i) => expect(f.titulo).toMatch(new RegExp(`^${i + 1}\\. `)))
+  expect(fallas).toHaveLength(1 + lab.guia.match(/^### /gm)!.length)
 })

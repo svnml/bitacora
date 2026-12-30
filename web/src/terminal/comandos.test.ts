@@ -8,20 +8,23 @@ let c: Contexto
 const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
-    lab, seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
+    lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
     deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() },
-    abrir: vi.fn(), secciones: () => (lab ? ['Cómo ejecutarlo', 'Preguntas de entrevista'] : []),
+    abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
 }
 beforeEach(() => en('deployment'))
 
 it('navega entre labs y secciones', () => {
-  ejecutar('cd daemonset', c); expect(c.abrir).toHaveBeenLastCalledWith('daemonset')
-  ejecutar('cd 1', c); expect(c.abrir).toHaveBeenLastCalledWith('deployment')
+  ejecutar('cd daemonset', c); expect(c.abrir).toHaveBeenLastCalledWith('daemonset', undefined)
+  ejecutar('cd 1', c); expect(c.abrir).toHaveBeenLastCalledWith('deployment', undefined)
   ejecutar('cd ..', c); expect(c.abrir).toHaveBeenLastCalledWith(null)
   expect(ejecutar('cd nada', c)[0]).toContain('No existe')
-  ejecutar('ir como ejecutarlo', c); expect(c.irA).toHaveBeenLastCalledWith('Cómo ejecutarlo')
+  ejecutar('cd daemonset/romper', c); expect(c.abrir).toHaveBeenLastCalledWith('daemonset', 'romper')
+  ejecutar('ir código', c); expect(c.irA).toHaveBeenLastCalledWith('codigo', 0)
+  ejecutar('ir romper 3', c); expect(c.irA).toHaveBeenLastCalledWith('romper', 3)
+  ejecutar('cd simulador', c); expect(c.irA).toHaveBeenLastCalledWith('simulador')
 })
 
 it('explica campos sin importar mayúsculas y también los de otro archivo', () => {
@@ -70,4 +73,11 @@ it('ajusta el brillo solo dentro del rango', () => {
   ejecutar('brillo 8', c); expect(c.ponerBrillo).toHaveBeenLastCalledWith(8)
   for (const o of ['brillo', 'brillo 0', 'brillo 11', 'brillo x']) expect(ejecutar(o, c)[0]).toContain('de 1 a 10')
   expect(c.ponerBrillo).toHaveBeenCalledTimes(1)
+})
+
+it('cambia el tamaño de letra sin pasarse de los extremos', () => {
+  ejecutar('letra +', c); expect(c.ponerLetra).toHaveBeenLastCalledWith(3)
+  c.letra = 5; expect(ejecutar('letra +', c)[0]).toContain('máximo')
+  c.letra = 1; expect(ejecutar('letra -', c)[0]).toContain('mínimo')
+  expect(c.ponerLetra).toHaveBeenCalledTimes(1)
 })

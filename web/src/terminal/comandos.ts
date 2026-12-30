@@ -1,3 +1,4 @@
+import { secciones, type IdSeccion } from '../secciones'
 import { bloquesDe, labs, type Lab } from '../labs'
 import type { Seleccion } from '../Codigo'
 import { BRILLO_MAX } from '../Controles'
@@ -10,24 +11,27 @@ import type { Fase } from '../simuladores/comun'
 /** Todo lo que la terminal puede ver o cambiar de la app. */
 export type Contexto = {
   lab: Lab | null
+  seccion: IdSeccion | null
   seleccion: Seleccion | null
   deployment: { e: EstadoD; enviar: (a: AccionD) => void }
   daemonset: { e: EstadoDS; enviar: (a: AccionDS) => void }
   efecto: boolean
   brillo: number
-  abrir: (id: string | null) => void
-  secciones: () => string[]
-  irA: (titulo: string) => void
+  letra: number
+  letraMax: number
+  abrir: (id: string | null, seccion?: IdSeccion) => void
+  irA: (seccion: IdSeccion, parte?: number) => void
   elegir: (s: Seleccion) => void
   ponerEfecto: (si: boolean) => void
   ponerBrillo: (n: number) => void
+  ponerLetra: (n: number) => void
   limpiar: () => void
 }
 
 const AYUDA = [
-  'ls                  lista los labs, o las partes del lab abierto',
+  'ls                  lista los labs, o las secciones del lab abierto',
   'cd deployment       abre un lab; "cd .." vuelve al inicio',
-  'ir preguntas        salta a una parte de la página',
+  'ir preguntas        cambia de sección; "ir romper 3" abre la falla 3',
   'cat service.yaml    muestra un archivo',
   'explica replicas    explica un campo del YAML',
   'sig, ant            bloque siguiente o anterior',
@@ -35,6 +39,7 @@ const AYUDA = [
   'publicar            publica una versión; "publicar rota", una con fallas',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
+  'letra +             agranda la letra; "letra -" la achica',
   'limpiar             borra la terminal',
   'Tab completa. Flecha arriba repite comandos anteriores.',
 ]
@@ -91,7 +96,7 @@ function kubectl(args: string[], c: Contexto): string[] {
     if (!pod) return [nombre ? `No hay un pod "${nombre}". Mira los nombres con: kubectl get pods` : 'Falta el nombre: kubectl delete pod NOMBRE']
     const accion = { tipo: 'borrar', id: pod.id } as const
     esDS ? ds.enviar(accion) : d.enviar(accion)
-    c.irA('Pruébalo')
+    c.irA('simulador')
     return [`pod "${nombre}" deleted`]
   }
 
@@ -100,7 +105,7 @@ function kubectl(args: string[], c: Contexto): string[] {
     const n = Number(/--replicas[= ](\d+)/.exec(args.join(' '))?.[1])
     if (!n || n > D.MAX_REPLICAS) return [`Indica entre 1 y ${D.MAX_REPLICAS}: kubectl scale deployment web --replicas=5`]
     d.enviar({ tipo: 'escalar', replicas: n })
-    c.irA('Pruébalo')
+    c.irA('simulador')
     return ['deployment.apps/web scaled']
   }
 
@@ -108,7 +113,7 @@ function kubectl(args: string[], c: Contexto): string[] {
     if (esDS) return ['El simulador de DaemonSet no guarda versiones. Usa: publicar']
     if (d.e.anterior === null) return ['No hay una versión anterior. Primero usa: publicar']
     d.enviar({ tipo: 'volver' })
-    c.irA('Pruébalo')
+    c.irA('simulador')
     return ['deployment.apps/web rolled back']
   }
   return ['El simulador no conoce ese comando. Escribe "kubectl" para ver los que sí.']
@@ -143,12 +148,16 @@ function mover(paso: number, c: Contexto): string[] {
   return [`${bloque + 1} de ${bloques.length}: ${bloques[bloque]!.titulo}`]
 }
 
+const seccionDe = (texto?: string) =>
+  texto ? secciones.find((s) => s.id.startsWith(normal(texto)) || normal(s.nombre).startsWith(normal(texto)))?.id : undefined
+
 function abrir(destino: string, c: Contexto): string[] {
-  const id = normal(destino).replace(/^\/|\/$/g, '')
+  const [id = '', sub] = normal(destino).replace(/^(~?\/)|\/$/g, '').split('/')
   if (['', '..', '~', 'inicio'].includes(id)) { c.abrir(null); return [] }
   const lab = labs.find((l, i) => l.id === id || String(i + 1) === id) ?? labs.find((l) => l.id.startsWith(id))
+  if (!lab && c.lab && !sub && seccionDe(id)) { c.irA(seccionDe(id)!); return [] }
   if (!lab) return [`No existe el lab "${destino}". Hay: ${labs.map((l) => l.id).join(', ')}`]
-  c.abrir(lab.id)
+  c.abrir(lab.id, seccionDe(sub))
   return []
 }
 
@@ -159,14 +168,16 @@ export function ejecutar(linea: string, c: Contexto): string[] {
     case '': return []
     case 'ayuda': case 'help': case '?': return AYUDA
     case 'ls':
-      return c.lab ? [...c.lab.archivos.map((a) => a.nombre), ...c.secciones()] : labs.map((l, i) => `${i + 1}  ${l.id}`)
+      return c.lab ? [`Secciones: ${secciones.map((s) => s.id).join('  ')}`, `Archivos:  ${c.lab.archivos.map((a) => a.nombre).join('  ')}`] : labs.map((l, i) => `${i + 1}  ${l.id}`)
     case 'cd': case 'abrir': return abrir(resto, c)
     case 'inicio': return abrir('', c)
     case 'ir': {
-      const titulos = c.secciones()
-      const t = resto && titulos.find((s) => normal(s).includes(normal(resto)))
-      if (t) { c.irA(t); return [] }
-      return titulos.length ? ['Puedes ir a:', ...titulos] : SIN_LAB
+      if (!c.lab) return SIN_LAB
+      const s = seccionDe(args[0])
+      if (!s) return [`Puedes ir a: ${secciones.map((x) => x.id).join('  ')}`]
+      const parte = Number(args[1] ?? 0)
+      c.irA(s, Number.isInteger(parte) && parte > 0 ? parte : 0)
+      return []
     }
     case 'cat': {
       if (!c.lab) return SIN_LAB
@@ -183,7 +194,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
       if (!c.lab) return SIN_LAB
       const accion = { tipo: 'publicar', rota: normal(resto) === 'rota' } as const
       c.lab.id === 'daemonset' ? c.daemonset.enviar(accion) : c.deployment.enviar(accion)
-      c.irA('Pruébalo')
+      c.irA('simulador')
       return [accion.rota ? 'Publicaste una versión rota.' : 'Publicaste una versión nueva.']
     }
     case 'crt': {
@@ -197,12 +208,20 @@ export function ejecutar(linea: string, c: Contexto): string[] {
       c.ponerBrillo(n)
       return []
     }
+    case 'letra': {
+      const n = resto === '+' ? c.letra + 1 : resto === '-' ? c.letra - 1 : Number(resto)
+      if (resto === '+' && n > c.letraMax) return ['La letra ya está en su tamaño máximo.']
+      if (resto === '-' && n < 1) return ['La letra ya está en su tamaño mínimo.']
+      if (!resto || !Number.isInteger(n) || n < 1 || n > c.letraMax) return [`La letra está en ${c.letra}. Usa: letra +, letra -, o un número de 1 a ${c.letraMax}`]
+      c.ponerLetra(n)
+      return []
+    }
     case 'limpiar': case 'clear': c.limpiar(); return []
     default: return [`No existe el comando "${orden}". Escribe "ayuda" para ver la lista.`]
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'crt', 'brillo', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas
@@ -218,7 +237,7 @@ function opciones(previas: string[], c: Contexto): string[] {
   if (orden === 'cd' || orden === 'abrir') return [...labs.map((l) => l.id), '..']
   if (orden === 'cat') return c.lab?.archivos.map((a) => a.nombre) ?? []
   if (orden === 'explica') return [...new Set(c.lab?.anotaciones.map((a) => campo(a.ruta)))].sort()
-  if (orden === 'ir') return ['pruebalo', 'codigo', 'ejecutarlo', 'romperlo', 'preguntas', 'ejercicio']
+  if (orden === 'ir') return secciones.map((s) => s.id)
   if (orden === 'crt') return ['on', 'off']
   if (orden === 'publicar') return ['rota']
   return []

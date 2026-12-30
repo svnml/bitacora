@@ -16,7 +16,7 @@ export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) 
   const n = useRef(1)
 
   const c: Contexto = { ...contexto, limpiar: () => setEntradas([]) }
-  const ruta = contexto.lab ? `~/${contexto.lab.id}` : '~'
+  const ruta = contexto.lab ? `~/${contexto.lab.id}/${contexto.seccion}` : '~'
 
   useEffect(() => { registro.current?.scrollTo(0, registro.current.scrollHeight) }, [entradas])
 

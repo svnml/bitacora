@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { bloquesDe, type Lab } from './labs'
 import { colorear } from './yaml'
 
@@ -12,6 +12,12 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
   const bloques = useMemo(() => bloquesDe(lab, archivo), [lab, archivo])
   const actual = bloques[elegida]!
 
+  // Al elegir desde la terminal o los botones, la línea puede estar fuera de la vista.
+  const lineas = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    lineas.current?.querySelector('.linea[data-activa="true"]')?.scrollIntoView({ block: 'nearest', inline: 'start' })
+  }, [archivo, elegida])
+
   /** El bloque más específico que contiene la línea. */
   const bloqueDe = (n: number) =>
     bloques.reduce((mejor, b, i) => {
@@ -21,11 +27,9 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
     }, -1)
 
   return (
-    <section className="ancho codigo" aria-labelledby="t-codigo">
-      <h2 id="t-codigo">El código, bloque por bloque</h2>
-      <p>Son los archivos reales de <code>{lab.carpeta}</code>. Haz clic en una línea subrayada, o escribe <code>explica</code> y el nombre del campo.</p>
-
-      <div className="archivos" role="group" aria-label="Archivos">
+    <section className="codigo" aria-labelledby="t-codigo">
+      <h1 id="t-codigo">Código</h1>
+      <div className="archivos" role="group" aria-label={`Archivos de ${lab.carpeta}`}>
         {lab.archivos.map((a) => (
           <button key={a.nombre} aria-pressed={a.nombre === archivo}
             onClick={() => elegir({ archivo: a.nombre, bloque: 0 })}>{a.nombre}</button>
@@ -33,7 +37,7 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
       </div>
 
       <div className="codigo-partes">
-        <div className="lineas" tabIndex={0} role="region" aria-label={`Contenido de ${archivo}`}>
+        <div className="lineas" ref={lineas} tabIndex={0} role="region" aria-label={`Contenido de ${archivo}`}>
           {fuente.trimEnd().split('\n').map((linea, i) => {
             const n = i + 1
             const bloque = bloqueDe(n)
@@ -56,9 +60,9 @@ export function Codigo({ lab, seleccion, elegir }: { lab: Lab; seleccion: Selecc
         <aside className="explicacion">
           <div aria-live="polite">
             <p className="ruta">{actual.ruta.replace(/\.(\d+)/g, '[$1]')}</p>
-            <h3>{actual.titulo}</h3>
+            <h2>{actual.titulo}</h2>
             <p>{actual.texto}</p>
-            <h4>Si no lo pones</h4>
+            <h3>Si no lo pones</h3>
             <p>{actual.siFalta}</p>
           </div>
           <div className="pasos">

@@ -1,4 +1,4 @@
-import { BotonPod, Leyenda, Registro } from './comun'
+import { BotonPod, Nota, Registro } from './comun'
 import { activos, listos, MAX_REPLICAS, type Accion, type Estado } from './deployment'
 
 export function VistaDeployment({ e, enviar }: { e: Estado; enviar: (a: Accion) => void }) {
@@ -10,8 +10,7 @@ export function VistaDeployment({ e, enviar }: { e: Estado; enviar: (a: Accion) 
 
   return (
     <section className="simulador" aria-labelledby="t-simulador">
-      <div className="ancho">
-        <h2 id="t-simulador">Pruébalo: borra un pod o publica una versión rota</h2>
+        <h1 id="t-simulador">Borra un pod o publica una versión rota</h1>
         <p className="sim-intro">Cada bloque es un pod. Haz clic en uno para borrarlo, o usa <code>kubectl</code> en la terminal.</p>
 
         <div className="sim-controles">
@@ -54,8 +53,7 @@ export function VistaDeployment({ e, enviar }: { e: Estado; enviar: (a: Accion) 
           <Registro eventos={e.eventos} />
         </div>
 
-        <Leyenda />
-      </div>
+        <Nota />
     </section>
   )
 }
