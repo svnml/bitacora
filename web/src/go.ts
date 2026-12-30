@@ -3,10 +3,10 @@ import type { Rango, Trozo } from './yaml'
 const sangria = (l: string) => /^\s*/.exec(l)![0]
 
 /** Desde la línea i hasta la que cierra su bloque; si no abre ninguno, es solo esa línea. */
-function bloque(lineas: string[], i: number): Rango {
-  if (!/[{(]$/.test(lineas[i]!)) return { desde: i + 1, hasta: i + 1 }
+export function bloque(lineas: string[], i: number): Rango {
+  if (!/[{([]$/.test(lineas[i]!)) return { desde: i + 1, hasta: i + 1 }
   const margen = sangria(lineas[i]!)
-  const fin = lineas.findIndex((l, j) => j > i && l.startsWith(margen) && /^[})]/.test(l.slice(margen.length)))
+  const fin = lineas.findIndex((l, j) => j > i && l.startsWith(margen) && /^[})\]]/.test(l.slice(margen.length)))
   return fin === -1 ? { desde: i + 1, hasta: i + 1 } : { desde: i + 1, hasta: fin + 1 }
 }
 

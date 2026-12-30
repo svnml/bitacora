@@ -7,3 +7,6 @@ kubeconfig*
 imagen.tar.gz
 /tienda/
 /.caso.json
+.terraform/
+*.tfstate*
+*.tfplan

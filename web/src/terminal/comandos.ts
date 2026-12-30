@@ -20,6 +20,7 @@ import * as A from '../simuladores/autoescalado'
 import * as G from '../simuladores/gitops'
 import * as DG from '../simuladores/diagnostico'
 import * as H from '../simuladores/helm'
+import * as TF from '../simuladores/terraform'
 import type { Mando } from '../simuladores/mando'
 import type { Fase } from '../simuladores/comun'
 
@@ -40,6 +41,7 @@ export type Contexto = {
   gitops: { e: G.Estado; enviar: (a: G.Accion) => void }
   diagnostico: { e: DG.Estado; enviar: (a: DG.Accion) => void }
   helm: { e: H.Estado; enviar: (a: H.Accion) => void }
+  terraform: { e: TF.Estado; enviar: (a: TF.Accion) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -72,6 +74,7 @@ const AYUDA = [
   'commit version      sube un cambio (en GitOps); también: revertir, sincronizar',
   'caso                abre otro caso (en Diagnóstico); también: pista, responder 2',
   'helm upgrade ...    actualiza la release (en Helm); también: helm history, cortar',
+  'terraform plan      compara código y clúster (en Terraform); también: editar, mano',
   'correr main         ejecuta el pipeline (en CI/CD); también: correr pr',
   'crt off             apaga los píxeles; "crt on" los enciende',
   'brillo 8            ajusta el brillo, de 1 a 10',
@@ -81,7 +84,7 @@ const AYUDA = [
 ]
 
 export const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const campo = (ruta: string) => ruta.replace(/^[A-Z]\w+\//, '').split('.').filter((p) => !/^\d+$/.test(p)).at(-1)!
+const campo = (ruta: string) => ruta.replace(/^[A-Z]\w+\//, '').split('.').filter((p) => !/^\d+$/.test(p)).at(-1)!.split(' ').at(-1)!
 const SIN_LAB = ['Primero abre un lab, por ejemplo: cd deployment']
 
 function tabla(filas: string[][]): string[] {
@@ -115,11 +118,12 @@ function mandoDe(c: Contexto) {
     case 'gitops': return unir(G.mando, c.gitops)
     case 'diagnostico': return unir(DG.mando, c.diagnostico)
     case 'helm': return unir(H.mando, c.helm)
+    case 'terraform': return unir(TF.mando, c.terraform)
     default: return null
   }
 }
 /** Órdenes que solo existen en un lab, para decir dónde usarlas. */
-const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado', commit: 'gitops', revertir: 'gitops', sincronizar: 'gitops', caso: 'diagnostico', pista: 'diagnostico', responder: 'diagnostico', helm: 'helm', cortar: 'helm' }
+const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado', commit: 'gitops', revertir: 'gitops', sincronizar: 'gitops', caso: 'diagnostico', pista: 'diagnostico', responder: 'diagnostico', helm: 'helm', cortar: 'helm', terraform: 'terraform', editar: 'terraform', mano: 'terraform', perder: 'terraform' }
 
 function curl(args: string[], c: Contexto): string[] {
   if (c.lab?.id !== 'ingress') return ['curl es del lab de Ingress: cd ingress/simulador']
@@ -394,7 +398,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'helm', 'cortar', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'helm', 'cortar', 'terraform', 'editar', 'mano', 'perder', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas

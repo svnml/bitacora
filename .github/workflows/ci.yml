@@ -57,6 +57,7 @@ jobs:
       - run: make revisar-workflows
       - run: make revisar-manifiestos
       - run: make revisar-chart
+      - run: make probar-terraform
       - run: make probar-alertas
 
   imagen:

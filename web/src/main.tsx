@@ -20,6 +20,8 @@ import * as G from './simuladores/gitops'
 import * as DG from './simuladores/diagnostico'
 import * as H from './simuladores/helm'
 import { VistaHelm } from './simuladores/VistaHelm'
+import * as TF from './simuladores/terraform'
+import { VistaTerraform } from './simuladores/VistaTerraform'
 import { VistaDiagnostico } from './simuladores/VistaDiagnostico'
 import { VistaGitops } from './simuladores/VistaGitops'
 import { VistaStatefulSet } from './simuladores/VistaStatefulSet'
@@ -145,6 +147,7 @@ function App() {
   useReloj(G.quieto(gitops) || lab?.id !== 'gitops' || seccion?.id !== 'simulador', useCallback(() => enviarG({ tipo: 'paso' }), []))
   const [diagnostico, enviarDG] = useReducer(DG.reducir, undefined, () => DG.inicial())
   const [helm, enviarH] = useReducer(H.reducir, null, H.inicial)
+  const [terraform, enviarTF] = useReducer(TF.reducir, null, TF.inicial)
   // Prometheus consulta sin parar, así que este reloj solo corre mientras se mira.
   useReloj(o.pausa || lab?.id !== 'observabilidad' || seccion?.id !== 'simulador', useCallback(() => enviarO({ tipo: 'paso' }), []))
   useReloj(D.estable(d), useCallback(() => enviarD({ tipo: 'paso' }), []))
@@ -191,6 +194,7 @@ function App() {
                 : lab.id === 'gitops' ? <VistaGitops e={gitops} enviar={enviarG} />
                 : lab.id === 'diagnostico' ? <VistaDiagnostico e={diagnostico} enviar={enviarDG} />
                 : lab.id === 'helm' ? <VistaHelm e={helm} enviar={enviarH} />
+                : lab.id === 'terraform' ? <VistaTerraform e={terraform} enviar={enviarTF} />
                 : <VistaDeployment e={d} enviar={enviarD} />)}
               {seccion.id === 'codigo' && <Codigo key={lab.id} lab={lab} seleccion={seleccion} elegir={elegir} pie={enlace} />}
               {seccion.guia && <Guia lab={lab} seccion={seccion} parte={parte} />}
@@ -215,6 +219,7 @@ function App() {
           gitops: { e: gitops, enviar: enviarG },
           diagnostico: { e: diagnostico, enviar: enviarDG },
           helm: { e: helm, enviar: enviarH },
+          terraform: { e: terraform, enviar: enviarTF },
           abrir: (id, s) => navegar(id ? rutaDe(id, s) : '/'),
           irA,
           elegir: (s) => { elegir(s); irA('codigo') },

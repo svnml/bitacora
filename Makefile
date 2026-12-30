@@ -27,12 +27,14 @@ NS_diagnostico    := cafeteria
 CARGA_diagnostico := deployment/almacen deployment/menu deployment/web deployment/cliente
 NS_helm    := libreria-produccion
 CARGA_helm := deployment/libreria
+NS_terraform    := terraform
+CARGA_terraform :=
 NS    := $(NS_$(LAB))
 CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm revisar-chart caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -101,6 +103,9 @@ $(HELM):
 
 requisitos-helm: $(HELM)
 
+requisitos-terraform:
+	@command -v terraform >/dev/null || { echo "Falta Terraform: https://developer.hashicorp.com/terraform/install"; exit 1; }
+
 requisitos-diagnostico:
 	@node cluster/caso.mjs restaurar
 
@@ -128,12 +133,14 @@ requisitos-statefulset:
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico o helm."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm o terraform."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	elif [ -d labs/$(LAB)/chart ]; then $(KUBECTL) apply -f labs/$(LAB)/manifests/ && for a in pruebas produccion; do \
 	  $(HELM) --kube-context k3d-bitacora upgrade --install libreria labs/$(LAB)/chart -n libreria-$$a \
 	    -f labs/$(LAB)/ambientes/$$a.yaml --wait --timeout 2m --hide-notes || exit 1; done; \
+	elif [ -d labs/$(LAB)/infra ]; then $(KUBECTL) apply -f labs/$(LAB)/manifests/ && cd labs/$(LAB)/infra && \
+	  terraform init -input=false >/dev/null && terraform apply -input=false -auto-approve; \
 	else $(KUBECTL) apply -f labs/$(LAB)/manifests/namespace.yaml && $(KUBECTL) apply -f labs/$(LAB)/manifests/; fi
 	@for c in $(CARGA); do $(KUBECTL) -n $(NS) rollout status $$c --timeout=120s || exit 1; done
 
@@ -169,6 +176,7 @@ abajo: ## Borra el clúster completo
 
 # Lo que ejecuta el workflow de CI. Son comandos normales, para poder repetirlos en tu máquina.
 ACTIONLINT  := rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+TERRAFORM   := hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f
 KUBECONFORM := ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
 TRIVY       := aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
@@ -188,7 +196,7 @@ escanear: ## Busca vulnerabilidades graves con parche disponible en la imagen
 guardar-imagen:
 	docker save $(IMAGEN) | gzip > imagen.tar.gz
 
-revisar: revisar-workflows revisar-manifiestos revisar-chart probar-alertas ## Valida workflows, manifiestos, chart y alertas, sin clúster
+revisar: revisar-workflows revisar-manifiestos revisar-chart probar-terraform probar-alertas ## Valida workflows, manifiestos, chart, Terraform y alertas, sin clúster
 
 revisar-workflows:
 	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(ACTIONLINT) -color .github/workflows/ci.yml
@@ -197,6 +205,13 @@ revisar-workflows:
 revisar-manifiestos:
 	docker run --rm -v $(CURDIR)/labs:/labs:ro $(KUBECONFORM) -strict -summary -ignore-missing-schemas \
 	  -kubernetes-version 1.37.4 -ignore-filename-pattern 'anotaciones|kustomization|pruebas|/helm/(chart|ambientes)/|\.yml$$|\.json$$' /labs
+
+# Trabaja sobre una copia sin conexión al estado, para no tocar tu .terraform ni necesitar un clúster.
+probar-terraform: ## Revisa el formato y prueba el módulo de Terraform, sin clúster
+	docker run --rm -v $(CURDIR)/labs/terraform/infra:/infra:ro --entrypoint sh $(TERRAFORM) -ec '\
+	  mkdir /tmp/i && cd /infra && cp -r .terraform.lock.hcl *.tf *.tfvars modulos tests /tmp/i && cd /tmp/i && \
+	  terraform fmt -recursive -check -diff && terraform init -backend=false -lockfile=readonly -input=false >/dev/null && \
+	  terraform validate && terraform test'
 
 # Una plantilla no se puede validar: se rellena con los valores de cada ambiente y se valida el resultado.
 revisar-chart: $(HELM) ## Valida el chart de Helm con los valores de cada ambiente

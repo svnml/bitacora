@@ -13,6 +13,7 @@ import * as SG from '../simuladores/seguridad'
 import * as DG from '../simuladores/diagnostico'
 import * as G from '../simuladores/gitops'
 import * as H from '../simuladores/helm'
+import * as TF from '../simuladores/terraform'
 import * as A from '../simuladores/autoescalado'
 import { Terminal } from './Terminal'
 
@@ -23,7 +24,7 @@ beforeEach(() => {
   // StrictMode repite las actualizaciones de estado, igual que en la app.
   render(<StrictMode><Terminal contexto={{
     lab, seccion: 'codigo', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6, abrir,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() }, helm: { e: H.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() }, helm: { e: H.inicial(), enviar: vi.fn() }, terraform: { e: TF.inicial(), enviar: vi.fn() },
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(),
   }} /></StrictMode>)
 })

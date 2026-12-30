@@ -242,6 +242,8 @@ button:disabled { cursor: default; color: var(--tenue); }
 .comparar thead th { color: var(--brillo); }
 .comparar [data-distinta='true'], .comparar [data-distinta='true'] th { background: var(--verde); color: var(--negro); text-shadow: none; }
 .comparar .enlace { border: 0; padding: 0; text-shadow: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.sim-tf + .orden { margin-top: 0.6rem; }
+.sim-tf :is(th, td) { padding-block: 0.2rem; }
 .sim-helm { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
 .sim-helm p { margin: 0.5rem 0; }
 .sim-helm :is(th, td) { padding: 0.2rem 0.4rem; }
@@ -323,7 +325,7 @@ button:disabled { cursor: default; color: var(--tenue); }
   .goma { padding: 4px 5px; }
   .tubo { padding: 13px 26px 11px; }
   .panel { height: 34px; margin-top: 4px; }
-  .menu a { padding-block: 0; line-height: 1.1; }
+  .menu a { padding-block: 0; line-height: 1.05; }
   .indice { margin-top: 0.8rem; }
   .indice li > a, .indice li.pendiente { padding-block: 0.12rem; }
   .inicio h1 { font-size: 3rem; }
@@ -357,7 +359,7 @@ button:disabled { cursor: default; color: var(--tenue); }
   .objetivos .grafico { grid-column: 1 / -1; }
   .opciones { grid-column: 1 / -1; }
   .sim-filas { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
-  .sim-helm > div { overflow-x: auto; }
+  .sim-helm > div, .sim-tf { overflow-x: auto; }
   .sim-filas .opciones { flex-wrap: wrap; row-gap: 0.3rem; }
   .medidas { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .tablero-cola { grid-template-columns: repeat(2, minmax(0, 1fr)); }

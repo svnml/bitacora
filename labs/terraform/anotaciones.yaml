@@ -1,0 +1,151 @@
+# Explicaciones de la infraestructura. "ruta" apunta a un bloque o campo; la web calcula las líneas.
+
+- archivo: terraform.tf
+  ruta: "terraform.required_version"
+  titulo: "Qué Terraform sirve"
+  texto: "Se niega a correr con una versión anterior a la 1.11. Evita que alguien use una que no entiende el código."
+  siFalta: "Cada persona usaría la suya, y los errores serían difíciles de entender."
+
+- archivo: terraform.tf
+  ruta: "terraform.required_providers"
+  titulo: "Los programas que hablan con cada API"
+  texto: "Terraform no sabe nada de Kubernetes: lo sabe el proveedor. \"~> 3.6\" acepta 3.7 pero no 4.0. La versión exacta queda en .terraform.lock.hcl, que sí se sube a Git."
+  siFalta: "Bajaría la última, y un cambio mayor podría romper todo de un día para otro."
+
+- archivo: terraform.tf
+  ruta: "terraform.backend kubernetes"
+  titulo: "Dónde se guarda el estado"
+  texto: "El estado anota qué creó Terraform y con qué identificador. Aquí vive en un Secret, y un Lease hace de candado para que no apliquen dos a la vez. En AWS serían un bucket de S3 y su propio candado."
+  siFalta: "Quedaría en un archivo de tu máquina: nadie más podría trabajar, y si se borra, Terraform olvida todo."
+
+- archivo: terraform.tf
+  ruta: "provider kubernetes"
+  titulo: "A qué clúster"
+  texto: "Fija el contexto k3d-bitacora. Aunque kubectl esté apuntando a otro lado, esto solo toca el clúster local."
+  siFalta: "Usaría lo que haya en el ambiente. Es una forma conocida de aplicar en el clúster equivocado."
+
+- archivo: infra/main.tf
+  ruta: "module equipo.source"
+  titulo: "Un módulo"
+  texto: "Una carpeta con recursos que se usan juntos, como una función: recibe variables y entrega salidas."
+  siFalta: "Es obligatorio."
+
+- archivo: infra/main.tf
+  ruta: "module equipo.for_each"
+  titulo: "Una copia por equipo"
+  texto: "Repite el módulo por cada entrada del mapa. Cada copia se identifica por su nombre: module.equipo[\"pagos\"]."
+  siFalta: "Con \"count\" se identificarían por posición. Al quitar el primero de la lista, los demás cambian de número y Terraform quiere borrarlos y crearlos de nuevo."
+
+- archivo: infra/main.tf
+  ruta: "module equipo.memoria"
+  titulo: "Lo que recibe"
+  texto: "each.key es el nombre del equipo y each.value, sus datos."
+  siFalta: "\"terraform plan\" falla: al módulo le falta una variable."
+
+- archivo: infra/variables.tf
+  ruta: "variable equipos.type"
+  titulo: "La forma de los datos"
+  texto: "Un mapa donde cada equipo tiene memoria y, si quiere, lo demás. \"optional\" da el valor por defecto."
+  siFalta: "Aceptaría cualquier cosa, y el error aparecería más adentro, lejos de la causa."
+
+- archivo: infra/variables.tf
+  ruta: "variable equipos.validation"
+  titulo: "Fallar antes"
+  texto: "Revisa los nombres durante el plan, sin crear nada todavía."
+  siFalta: "Un nombre con mayúsculas llegaría hasta Kubernetes, que lo rechaza a mitad del apply."
+
+- archivo: terraform.tfvars
+  ruta: "equipos"
+  titulo: "Los datos, aparte del código"
+  texto: "Para sumar un equipo se edita solo este archivo. Terraform lo lee sin que se lo pidas."
+  siFalta: "Preguntaría el valor cada vez."
+
+- archivo: infra/outputs.tf
+  ruta: "output namespaces"
+  titulo: "Lo que entrega"
+  texto: "Se muestra al terminar, y otros pueden leerlo con \"terraform output\". Recorre todos los equipos."
+  siFalta: "Habría que buscar los nombres en el clúster."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_namespace_v1 equipo"
+  titulo: "Un recurso"
+  texto: "El tipo y un nombre interno. Juntos forman su dirección, que es como el estado lo recuerda. El nombre interno no llega a Kubernetes; el de metadata sí."
+  siFalta: "Es obligatorio."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_namespace_v1 equipo.metadata.labels"
+  titulo: "Seguridad de los pods"
+  texto: "Kubernetes rechaza en este namespace los pods que no cumplan el nivel pedido, \"restricted\" si no se indica otro."
+  siFalta: "Se aceptaría cualquier pod, incluso con permisos de root."
+
+- archivo: equipo/main.tf
+  ruta: "locals.namespace"
+  titulo: "Una referencia crea el orden"
+  texto: "Lee el nombre desde el recurso, no lo vuelve a escribir. Así Terraform sabe que el namespace va primero, y crea el resto en paralelo."
+  siFalta: "Escribiendo el nombre a mano, intentaría crear todo a la vez, y la cuota fallaría porque el namespace aún no existe."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_resource_quota_v1 cuota"
+  titulo: "Un tope por equipo"
+  texto: "La suma de los límites de memoria y la cantidad de pods."
+  siFalta: "Un equipo podría dejar sin memoria a los demás."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_limit_range_v1 limites"
+  titulo: "Un valor para quien no lo pone"
+  texto: "Con una cuota de memoria, Kubernetes exige que cada contenedor declare su límite. Esto lo agrega por defecto."
+  siFalta: "Los pods sin límite serían rechazados."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_role_binding_v1 editores"
+  titulo: "Quién puede entrar"
+  texto: "El grupo del equipo puede editar en su namespace y en ningún otro."
+  siFalta: "Nadie del equipo podría desplegar, salvo un administrador."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_network_policy_v1 negar_entrada"
+  titulo: "Cerrado por defecto"
+  texto: "Nadie puede conectarse a sus pods hasta que el equipo lo permita."
+  siFalta: "Todos los pods del clúster podrían conectarse."
+
+- archivo: equipo/main.tf
+  ruta: "resource random_password clave"
+  titulo: "Una clave que nadie escribe"
+  texto: "Se inventa una vez y se recuerda. El plan la muestra como \"(sensitive value)\", pero en el estado queda escrita tal cual: quien puede leer el estado, lee la clave."
+  siFalta: "Alguien tendría que inventarla y guardarla en algún lugar. El ejercicio muestra cómo sacarla del estado."
+
+- archivo: equipo/main.tf
+  ruta: "resource kubernetes_secret_v1 base"
+  titulo: "Un recurso usa a otro"
+  texto: "Toma el resultado de la clave. Esa referencia obliga a crearla antes."
+  siFalta: "La clave existiría solo en el estado, y ningún pod podría usarla."
+
+- archivo: equipo/variables.tf
+  ruta: "variable seguridad"
+  titulo: "Una entrada sin revisar"
+  texto: "Acepta cualquier texto. La falla 5 muestra qué pasa, y cómo se arregla."
+  siFalta: "El módulo no podría recibirla."
+
+- archivo: equipo/outputs.tf
+  ruta: "output namespace"
+  titulo: "Lo que devuelve el módulo"
+  texto: "Desde afuera solo se ve lo que se declara aquí."
+  siFalta: "El archivo principal no podría leer el nombre."
+
+- archivo: equipo.tftest.hcl
+  ruta: "mock_provider kubernetes"
+  titulo: "Sin clúster"
+  texto: "Simula al proveedor, así que la prueba corre en segundos y también en el CI."
+  siFalta: "Crearía namespaces de verdad para probar."
+
+- archivo: equipo.tftest.hcl
+  ruta: "run valores_por_defecto"
+  titulo: "Comprueba un resultado"
+  texto: "Calcula el plan con estos datos y revisa que la salida sea la esperada."
+  siFalta: "Un cambio en el nombre pasaría inadvertido. Aquí significaría borrar los namespaces y crear otros."
+
+- archivo: equipo.tftest.hcl
+  ruta: "run rechaza_mayusculas"
+  titulo: "Comprueba que falle"
+  texto: "La prueba pasa solo si la validación rechaza el dato."
+  siFalta: "Se podría romper la validación sin que nadie lo note."

@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
-import { bloquesDe, type Lab } from './labs'
-import { colorearGo } from './go'
-import { colorear } from './yaml'
+import { bloquesDe, colorearEn, type Lab } from './labs'
 
 export type Seleccion = { archivo: string; bloque: number }
 
@@ -47,7 +45,7 @@ export function Codigo({ lab, seleccion, elegir, pie }: Props) {
             const n = i + 1
             const bloque = bloqueDe(n)
             const inicia = bloques.findIndex((b) => b.rango.desde === n)
-            const texto = (archivo.endsWith('.go') ? colorearGo : colorear)(linea).map((t, j) => <span key={j} className={`y-${t.tipo}`}>{t.valor}</span>)
+            const texto = colorearEn(archivo)(linea).map((t, j) => <span key={j} className={`y-${t.tipo}`}>{t.valor}</span>)
             const activa = n >= actual.rango.desde && n <= actual.rango.hasta
             return (
               <div key={n} className="linea" data-activa={activa} data-explicada={bloque !== -1}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseAllDocuments } from 'yaml'
 import { colorearGo, ubicarGo } from './go'
+import { colorearHcl, ubicarHcl } from './hcl'
 import { labs, ubicarEn } from './labs'
 import { capitulo, secciones } from './secciones'
 import { colorear, ubicar, ubicarPlantilla } from './yaml'
@@ -55,14 +56,24 @@ it('ubicarPlantilla encuentra campos y bloques sin perder las líneas', () => {
   expect(ubicarPlantilla(t, 'nada')).toBeNull()
 })
 
+it('ubicarHcl encuentra bloques y campos, sin confundir los que están más adentro', () => {
+  const tf = 'resource "a" "b" {\n  spec {\n    name = "x"\n  }\n  name = "y"\n  lista = [\n    1,\n  ]\n}\n\nvariable "name" {}\n'
+  expect(ubicarHcl(tf, 'resource a b')).toEqual({ desde: 1, hasta: 9 })
+  expect(ubicarHcl(tf, 'resource a b.name')).toEqual({ desde: 5, hasta: 5 })
+  expect(ubicarHcl(tf, 'resource a b.spec.name')).toEqual({ desde: 3, hasta: 3 })
+  expect(ubicarHcl(tf, 'resource a b.lista')).toEqual({ desde: 6, hasta: 8 })
+  expect(ubicarHcl(tf, 'resource a b.nada')).toBeNull()
+  expect(ubicarHcl(tf, 'spec')).toBeNull()
+})
+
 it('colorear no pierde texto', () => {
   for (const f of labs.flatMap((l) => l.archivos))
     for (const linea of f.fuente.split('\n'))
-      for (const pintar of [colorear, colorearGo]) expect(pintar(linea).map((t) => t.valor).join('')).toBe(linea)
+      for (const pintar of [colorear, colorearGo, colorearHcl]) expect(pintar(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
-// CI/CD no despliega Services propios. Los de Helm son plantillas: los revisa "make revisar-chart", ya rellenados.
-it.each(labs.filter((l) => l.id !== 'cicd' && l.id !== 'helm'))('en $id, cada Service calza con los pods de su carga', (lab) => {
+// CI/CD no despliega Services propios. Los de Helm son plantillas: los revisa "make revisar-chart", ya rellenados. Terraform no crea ninguno.
+it.each(labs.filter((l) => !['cicd', 'helm', 'terraform'].includes(l.id)))('en $id, cada Service calza con los pods de su carga', (lab) => {
   const objetos = lab.archivos.filter((f) => /ya?ml$/.test(f.nombre)).flatMap((f) => parseAllDocuments(f.fuente).map((d) => d.toJS()))
   const cargas = objetos.filter((o) => o.spec?.template), servicios = objetos.filter((o) => o.kind === 'Service')
   expect(servicios.length).toBeGreaterThan(0)

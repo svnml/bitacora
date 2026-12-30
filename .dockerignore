@@ -2,3 +2,5 @@
 **/dist
 .git
 .herramientas
+**/.terraform
+**/*.tfstate*

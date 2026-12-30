@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
-import { ubicarGo } from './go'
-import { esPlantilla, ubicar, ubicarPlantilla, type Rango } from './yaml'
+import { colorearGo, ubicarGo } from './go'
+import { colorearHcl, ubicarHcl } from './hcl'
+import { colorear, esPlantilla, ubicar, ubicarPlantilla, type Rango } from './yaml'
 
 export type Anotacion = { archivo: string; ruta: string; titulo: string; texto: string; siFalta: string }
 
@@ -14,7 +15,7 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../labs/terraform/**/*.{tf,tfvars,hcl}', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
   const fuente = fuentes[`../../${ruta}`]
@@ -22,12 +23,14 @@ function leer(ruta: string): string {
   return fuente
 }
 
-/** Arma un lab desde labs/<id>/. Los archivos se muestran en el orden indicado y se nombran sin su carpeta. */
+/** Arma un lab desde labs/<id>/. Los archivos se muestran en el orden indicado y se nombran sin su carpeta, salvo que se repitan. */
 function armar(id: string, titulo: string, resumen: string, archivos: string[], carpeta = `labs/${id}/manifests`): Lab {
+  const corto = (ruta: string) => ruta.split('/').pop()!
+  const nombre = (ruta: string) => (archivos.filter((a) => corto(a) === corto(ruta)).length > 1 ? ruta.split('/').slice(-2).join('/') : corto(ruta))
   return {
     id, titulo, resumen,
     carpeta,
-    archivos: archivos.map((ruta) => ({ nombre: ruta.split('/').pop()!, fuente: leer(`${carpeta}/${ruta}`) })),
+    archivos: archivos.map((ruta) => ({ nombre: nombre(ruta), fuente: leer(`${carpeta}/${ruta}`) })),
     anotaciones: parse(leer(`labs/${id}/anotaciones.yaml`)) as Anotacion[],
     guia: leer(`labs/${id}/README.md`),
   }
@@ -72,11 +75,18 @@ export const labs: Lab[] = [
     'Convierte los manifiestos en un paquete con valores: el mismo para cada ambiente, con historial y vuelta atrás.',
     ['chart/Chart.yaml', 'chart/values.yaml', 'chart/values.schema.json', 'ambientes/pruebas.yaml', 'ambientes/produccion.yaml', 'chart/templates/_ayudas.tpl',
       'chart/templates/deployment.yaml', 'chart/templates/service.yaml', 'chart/templates/configmap.yaml', 'chart/templates/migracion.yaml', 'chart/templates/prueba.yaml'], 'labs/helm'),
+  armar('terraform', 'Terraform',
+    'Describe la infraestructura en archivos, muestra qué cambiaría y recuerda lo que creó.',
+    ['infra/terraform.tf', 'infra/main.tf', 'infra/variables.tf', 'infra/terraform.tfvars', 'infra/outputs.tf',
+      'infra/modulos/equipo/main.tf', 'infra/modulos/equipo/variables.tf', 'infra/modulos/equipo/outputs.tf', 'infra/tests/equipo.tftest.hcl'], 'labs/terraform'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
 
-export const ubicarEn = (archivo: string, fuente: string, ruta: string) => (archivo.endsWith('.go') ? ubicarGo : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
+const esHcl = (archivo: string) => /\.(tf|tfvars|hcl)$/.test(archivo)
+export const ubicarEn = (archivo: string, fuente: string, ruta: string) =>
+  (archivo.endsWith('.go') ? ubicarGo : esHcl(archivo) ? ubicarHcl : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
+export const colorearEn = (archivo: string) => (archivo.endsWith('.go') ? colorearGo : esHcl(archivo) ? colorearHcl : colorear)
 
 const calculados = new Map<string, Bloque[]>()
 

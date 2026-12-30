@@ -11,6 +11,7 @@ import * as SG from '../simuladores/seguridad'
 import * as DG from '../simuladores/diagnostico'
 import * as G from '../simuladores/gitops'
 import * as H from '../simuladores/helm'
+import * as TF from '../simuladores/terraform'
 import * as A from '../simuladores/autoescalado'
 import { completar, ejecutar, type Contexto } from './comandos'
 
@@ -19,7 +20,7 @@ const en = (id: string | null) => {
   const lab = labs.find((l) => l.id === id) ?? null
   c = {
     lab, seccion: lab && 'que-es', letra: 2, letraMax: 5, ponerLetra: vi.fn(), seleccion: lab && { archivo: lab.archivos[0]!.nombre, bloque: 0 }, efecto: true, brillo: 6,
-    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() }, helm: { e: H.inicial(), enviar: vi.fn() },
+    deployment: { e: D.inicial(), enviar: vi.fn() }, daemonset: { e: DS.inicial(), enviar: vi.fn() }, observabilidad: { e: O.inicial(), enviar: vi.fn() }, ingress: { e: I.inicial(), enviar: vi.fn() }, cicd: { e: C.inicial(), enviar: vi.fn() }, colas: { e: Q.inicial(), enviar: vi.fn() }, statefulset: { e: SS.inicial(), enviar: vi.fn() }, seguridad: { e: SG.inicial(), enviar: vi.fn() }, autoescalado: { e: A.inicial(), enviar: vi.fn() }, gitops: { e: G.inicial(), enviar: vi.fn() }, diagnostico: { e: DG.inicial(0), enviar: vi.fn() }, helm: { e: H.inicial(), enviar: vi.fn() }, terraform: { e: TF.inicial(), enviar: vi.fn() },
     abrir: vi.fn(),
     irA: vi.fn(), elegir: vi.fn(), ponerEfecto: vi.fn(), ponerBrillo: vi.fn(), limpiar: vi.fn(),
   }
@@ -205,4 +206,15 @@ it('en helm actualiza y vuelve atrás', () => {
   expect(ejecutar('helm history libreria', c)[0]).toContain('deployed')
   expect(ejecutar('helm lint', c)[0]).toContain('Prueba:')
   expect(completar('helm rollback libreria ', c).linea).toBe('helm rollback libreria 1 ')
+})
+
+it('en terraform edita, corta y desbloquea', () => {
+  expect(ejecutar('terraform plan', c)[0]).toContain('cd terraform')
+  en('terraform')
+  ejecutar('editar agregar', c); expect(c.terraform.enviar).toHaveBeenLastCalledWith({ tipo: 'cambio', id: 'agregar', activo: true })
+  ejecutar('mano borrar', c); expect(c.terraform.enviar).toHaveBeenLastCalledWith({ tipo: 'mano', id: 'borrar' })
+  // "cortar" existe en dos labs: manda el que está abierto.
+  ejecutar('cortar', c); expect(c.terraform.enviar).toHaveBeenLastCalledWith({ tipo: 'cortar' })
+  expect(ejecutar('terraform fmt', c)[0]).toContain('Prueba:')
+  expect(completar('terraform state ', c).linea).toBe('terraform state list ')
 })
