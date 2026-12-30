@@ -1,0 +1,4 @@
+{{ .Values.titulo }}: revisión {{ .Release.Revision }}, {{ .Values.replicas }} réplicas.
+
+Para verla en http://localhost:8082:
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ .Release.Name }} 8082:80

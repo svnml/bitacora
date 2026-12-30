@@ -31,16 +31,48 @@ export function ubicar(fuente: string, ruta: string): Rango | null {
   return { desde: lineas.linePos(inicio).line, hasta: lineas.linePos(Math.max(inicio, fin - 1)).line }
 }
 
-export type Trozo = { tipo: 'clave' | 'texto' | 'numero' | 'comentario' | 'signo'; valor: string }
+/** Las plantillas de Helm no son YAML hasta que se rellenan. Se distinguen de otros usos de {{ }}, que van dentro de un texto. */
+export const esPlantilla = (fuente: string) => /^\s*\{\{|: "?\{\{/m.test(fuente)
 
-/** Colorea una línea de YAML. Cubre lo que usan los labs, no todo el lenguaje. */
+const CONTROL = /^\s*\{\{-?\s*(if|with|range|define|else|end|\/\*)/
+
+/** Cambia cada {{ }} por un relleno del mismo largo: queda un YAML con las mismas líneas y columnas. */
+const rellenar = (fuente: string) => fuente.split('\n').map((linea) => {
+  if (CONTROL.test(linea)) return ' '.repeat(linea.length)
+  const [, sangria, sola] = /^(\s*)(\{\{.*\}\})$/.exec(linea) ?? []
+  // Sola en su línea escribe varios campos, así que ocupa el lugar de uno.
+  if (sola) return `${sangria}${'x'.repeat(sola.length - 1)}:`
+  return linea.replace(/\{\{.*?\}\}/g, (m) => 'x'.repeat(m.length))
+}).join('\n')
+
+/** Igual que ubicar, en una plantilla. También encuentra bloques: "if .Values.x" o "define libreria.selector". */
+export function ubicarPlantilla(fuente: string, ruta: string): Rango | null {
+  if (!/^(if|with|range|define) /.test(ruta)) return ubicar(rellenar(fuente), ruta)
+  const lineas = fuente.split('\n')
+  const inicio = lineas.findIndex((l) => CONTROL.test(l) && l.replace(/^\s*\{\{-?\s*|\s*-?\}\}$|"/g, '') === ruta)
+  if (inicio === -1) return null
+  let abiertos = 0
+  for (let i = inicio; i < lineas.length; i++) {
+    const [, palabra] = CONTROL.exec(lineas[i]!) ?? []
+    if (palabra === 'end') abiertos--
+    else if (/^(if|with|range|define)$/.test(palabra ?? '')) abiertos++
+    if (!abiertos) return { desde: inicio + 1, hasta: i + 1 }
+  }
+  return null
+}
+
+export type Trozo = { tipo: 'clave' | 'texto' | 'numero' | 'comentario' | 'signo' | 'plantilla'; valor: string }
+
+/** Colorea una línea de YAML, JSON o plantilla. Cubre lo que usan los labs, no todo el lenguaje. */
 export function colorear(linea: string): Trozo[] {
-  if (/^\s*#/.test(linea)) return [{ tipo: 'comentario', valor: linea }]
-  const m = /^(\s*(?:- )?)(?:([\w./-]+)(:)(?=\s|$))?(.*)$/.exec(linea)!
+  if (/^\s*(#|\{\{-?\s*\/\*)/.test(linea)) return [{ tipo: 'comentario', valor: linea }]
+  const m = /^(\s*(?:- )?)(?:("?[\w./$-]+"?)(:)(?=\s|$))?(.*)$/.exec(linea)!
   const [, sangria = '', clave, dosPuntos, resto = ''] = m
   const trozos: Trozo[] = []
   if (sangria) trozos.push({ tipo: 'signo', valor: sangria })
   if (clave) trozos.push({ tipo: 'clave', valor: clave }, { tipo: 'signo', valor: dosPuntos! })
-  if (resto) trozos.push({ tipo: /^\s*(\d+|true|false)$/.test(resto) ? 'numero' : 'texto', valor: resto })
+  for (const valor of resto.split(/(\{\{.*?\}\})/)) {
+    if (valor) trozos.push({ tipo: valor.startsWith('{{') ? 'plantilla' : /^\s*(\d+|true|false),?$/.test(valor) ? 'numero' : 'texto', valor })
+  }
   return trozos
 }

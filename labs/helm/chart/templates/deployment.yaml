@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "libreria.etiquetas" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "libreria.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "libreria.selector" . | nindent 8 }}
+      annotations:
+        checksum/pagina: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: libreria
+          image: {{ include "libreria.imagen" . | quote }}
+          command: [httpd, -f, -p, "8080", -h, /www]
+          ports:
+            - name: http
+              containerPort: 8080
+          {{- with .Values.recursos }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          securityContext:
+            {{- include "libreria.seguridad" . | nindent 12 }}
+          volumeMounts:
+            - name: pagina
+              mountPath: /www
+      volumes:
+        - name: pagina
+          configMap:
+            name: {{ .Release.Name }}

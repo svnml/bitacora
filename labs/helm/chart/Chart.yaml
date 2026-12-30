@@ -1,0 +1,6 @@
+apiVersion: v2
+name: libreria
+description: Página de una librería, para practicar Helm
+type: application
+version: 0.1.0
+appVersion: "1.38.0"

@@ -1,0 +1,33 @@
+{{- if .Values.migracion.comando }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migracion
+  labels:
+    {{- include "libreria.etiquetas" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 60
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migracion
+          image: {{ include "libreria.imagen" . | quote }}
+          command: [sh, -c, {{ .Values.migracion.comando | quote }}]
+          {{- with .Values.recursos }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          securityContext:
+            {{- include "libreria.seguridad" . | nindent 12 }}
+{{- end }}

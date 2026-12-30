@@ -1,0 +1,4 @@
+titulo: Librería (pruebas)
+
+migracion:
+  comando: echo "La base ya está al día"

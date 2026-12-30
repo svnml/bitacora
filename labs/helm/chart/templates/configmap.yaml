@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}
+data:
+  index.html: |
+    <!doctype html>
+    <meta charset="utf-8">
+    <h1>{{ .Values.titulo | html }}</h1>

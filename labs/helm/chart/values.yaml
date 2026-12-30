@@ -1,0 +1,20 @@
+# Valores por defecto. Cada ambiente cambia solo lo que necesita.
+replicas: 1
+
+imagen:
+  repositorio: busybox
+  # Vacía: usa la appVersion de Chart.yaml.
+  etiqueta: ""
+
+titulo: Librería
+
+recursos:
+  requests:
+    cpu: 5m
+    memory: 8Mi
+  limits:
+    memory: 32Mi
+
+migracion:
+  # Corre antes de cada versión nueva. Vacío: no se crea.
+  comando: ""

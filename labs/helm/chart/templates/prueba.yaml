@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ .Release.Name }}-prueba
+  labels:
+    # Sin las etiquetas del selector: con ellas, el Service la tomaría como una copia más.
+    app.kubernetes.io/component: prueba
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: prueba
+      image: {{ include "libreria.imagen" . | quote }}
+      command: [wget, -T, "5", -qO, /dev/null, "http://{{ .Release.Name }}"]
+      securityContext:
+        {{- include "libreria.seguridad" . | nindent 8 }}

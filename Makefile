@@ -25,12 +25,14 @@ NS_gitops    := gitops
 CARGA_gitops := deployment/git
 NS_diagnostico    := cafeteria
 CARGA_diagnostico := deployment/almacen deployment/menu deployment/web deployment/cliente
+NS_helm    := libreria-produccion
+CARGA_helm := deployment/libreria
 NS    := $(NS_$(LAB))
 CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm revisar-chart caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -86,6 +88,19 @@ requisitos-gitops:
 	@for c in deployment/argocd-redis deployment/argocd-repo-server deployment/argocd-server statefulset/argocd-application-controller; do \
 	  $(KUBECTL) -n argocd rollout status $$c --timeout=180s || exit 1; done
 
+# Una versión fija, para que el CI y tu máquina rellenen las plantillas igual.
+HELM_VERSION := v4.3.3
+HELM_SHA256  := 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+HELM         := .herramientas/helm-$(HELM_VERSION)
+
+$(HELM):
+	@mkdir -p .herramientas
+	curl -fsSLo $@.tar.gz https://get.helm.sh/helm-$(HELM_VERSION)-linux-amd64.tar.gz
+	echo "$(HELM_SHA256)  $@.tar.gz" | sha256sum -c -
+	tar -xzOf $@.tar.gz linux-amd64/helm > $@.tmp && chmod +x $@.tmp && mv $@.tmp $@ && rm $@.tar.gz
+
+requisitos-helm: $(HELM)
+
 requisitos-diagnostico:
 	@node cluster/caso.mjs restaurar
 
@@ -113,9 +128,12 @@ requisitos-statefulset:
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset gitops diagnostico,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops o diagnostico."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico o helm."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
+	elif [ -d labs/$(LAB)/chart ]; then $(KUBECTL) apply -f labs/$(LAB)/manifests/ && for a in pruebas produccion; do \
+	  $(HELM) --kube-context k3d-bitacora upgrade --install libreria labs/$(LAB)/chart -n libreria-$$a \
+	    -f labs/$(LAB)/ambientes/$$a.yaml --wait --timeout 2m --hide-notes || exit 1; done; \
 	else $(KUBECTL) apply -f labs/$(LAB)/manifests/namespace.yaml && $(KUBECTL) apply -f labs/$(LAB)/manifests/; fi
 	@for c in $(CARGA); do $(KUBECTL) -n $(NS) rollout status $$c --timeout=120s || exit 1; done
 
@@ -170,7 +188,7 @@ escanear: ## Busca vulnerabilidades graves con parche disponible en la imagen
 guardar-imagen:
 	docker save $(IMAGEN) | gzip > imagen.tar.gz
 
-revisar: revisar-workflows revisar-manifiestos probar-alertas ## Valida workflows, manifiestos y alertas, sin clúster
+revisar: revisar-workflows revisar-manifiestos revisar-chart probar-alertas ## Valida workflows, manifiestos, chart y alertas, sin clúster
 
 revisar-workflows:
 	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(ACTIONLINT) -color .github/workflows/ci.yml
@@ -178,7 +196,15 @@ revisar-workflows:
 # Los tipos de cert-manager no están en el esquema de Kubernetes, por eso se omiten.
 revisar-manifiestos:
 	docker run --rm -v $(CURDIR)/labs:/labs:ro $(KUBECONFORM) -strict -summary -ignore-missing-schemas \
-	  -kubernetes-version 1.37.4 -ignore-filename-pattern 'anotaciones|kustomization|pruebas|\.yml$$|\.json$$' /labs
+	  -kubernetes-version 1.37.4 -ignore-filename-pattern 'anotaciones|kustomization|pruebas|/helm/(chart|ambientes)/|\.yml$$|\.json$$' /labs
+
+# Una plantilla no se puede validar: se rellena con los valores de cada ambiente y se valida el resultado.
+revisar-chart: $(HELM) ## Valida el chart de Helm con los valores de cada ambiente
+	@for a in pruebas produccion; do \
+	  $(HELM) lint --strict labs/helm/chart -f labs/helm/ambientes/$$a.yaml || exit 1; \
+	  $(HELM) template libreria labs/helm/chart -n libreria-$$a -f labs/helm/ambientes/$$a.yaml > .herramientas/chart-$$a.yaml || exit 1; \
+	  docker run --rm -i $(KUBECONFORM) -strict -summary -kubernetes-version 1.37.4 - < .herramientas/chart-$$a.yaml || exit 1; done
+	@! $(HELM) template libreria labs/helm/chart --set replicaz=5 >/dev/null 2>&1 || { echo "El esquema dejó pasar un valor desconocido."; exit 1; }
 
 probar-despliegue: ## Despliega en un clúster temporal y comprueba que responde
 	./cluster/probar.sh probar

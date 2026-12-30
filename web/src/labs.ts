@@ -1,6 +1,6 @@
 import { parse } from 'yaml'
 import { ubicarGo } from './go'
-import { ubicar, type Rango } from './yaml'
+import { esPlantilla, ubicar, ubicarPlantilla, type Rango } from './yaml'
 
 export type Anotacion = { archivo: string; ruta: string; titulo: string; texto: string; siFalta: string }
 
@@ -14,7 +14,7 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
   const fuente = fuentes[`../../${ruta}`]
@@ -68,11 +68,15 @@ export const labs: Lab[] = [
   armar('diagnostico', 'Diagnóstico',
     'Rompe un sistema de tres piezas sin decirte cómo, para que encuentres la causa y lo arregles.',
     ['web.yaml', 'menu.yaml', 'almacen.yaml', 'red.yaml', 'config.yaml', 'cuota.yaml', 'codigo.yaml', 'cliente.yaml']),
+  armar('helm', 'Helm',
+    'Convierte los manifiestos en un paquete con valores: el mismo para cada ambiente, con historial y vuelta atrás.',
+    ['chart/Chart.yaml', 'chart/values.yaml', 'chart/values.schema.json', 'ambientes/pruebas.yaml', 'ambientes/produccion.yaml', 'chart/templates/_ayudas.tpl',
+      'chart/templates/deployment.yaml', 'chart/templates/service.yaml', 'chart/templates/configmap.yaml', 'chart/templates/migracion.yaml', 'chart/templates/prueba.yaml'], 'labs/helm'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
 
-export const ubicarEn = (archivo: string, fuente: string, ruta: string) => (archivo.endsWith('.go') ? ubicarGo : ubicar)(fuente, ruta)
+export const ubicarEn = (archivo: string, fuente: string, ruta: string) => (archivo.endsWith('.go') ? ubicarGo : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
 
 const calculados = new Map<string, Bloque[]>()
 

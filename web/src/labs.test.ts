@@ -3,7 +3,7 @@ import { parseAllDocuments } from 'yaml'
 import { colorearGo, ubicarGo } from './go'
 import { labs, ubicarEn } from './labs'
 import { capitulo, secciones } from './secciones'
-import { colorear, ubicar } from './yaml'
+import { colorear, ubicar, ubicarPlantilla } from './yaml'
 
 describe.each(labs)('lab $id', (lab) => {
   it.each(lab.anotaciones)('$archivo tiene $ruta', (a) => {
@@ -42,14 +42,27 @@ it('ubicarGo encuentra funciones, métodos, tipos y lo que mencionan', () => {
   expect(ubicarGo(go, 'Z')).toBeNull()
 })
 
+it('ubicarPlantilla encuentra campos y bloques sin perder las líneas', () => {
+  const t = '{{- if .Values.a }}\nx: {{ .Values.b }}\nlabels:\n  {{- include "e" . | nindent 2 }}\n  y: 1\n{{- with .Values.r }}\nr:\n  {{- toYaml . | nindent 2 }}\n{{- end }}\nz: "http://{{ .Release.Name }}"\n{{- end }}\n{{- define "e" -}}\na: 1\n{{- end }}\n'
+  expect(ubicarPlantilla(t, 'x')).toEqual({ desde: 2, hasta: 2 })
+  expect(ubicarPlantilla(t, 'labels')).toEqual({ desde: 3, hasta: 5 })
+  expect(ubicarPlantilla(t, 'r')).toEqual({ desde: 7, hasta: 8 })
+  expect(ubicarPlantilla(t, 'z')).toEqual({ desde: 10, hasta: 10 })
+  expect(ubicarPlantilla(t, 'if .Values.a')).toEqual({ desde: 1, hasta: 11 })
+  expect(ubicarPlantilla(t, 'with .Values.r')).toEqual({ desde: 6, hasta: 9 })
+  expect(ubicarPlantilla(t, 'define e')).toEqual({ desde: 12, hasta: 14 })
+  expect(ubicarPlantilla(t, 'if .Values.z')).toBeNull()
+  expect(ubicarPlantilla(t, 'nada')).toBeNull()
+})
+
 it('colorear no pierde texto', () => {
   for (const f of labs.flatMap((l) => l.archivos))
     for (const linea of f.fuente.split('\n'))
       for (const pintar of [colorear, colorearGo]) expect(pintar(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
-// CI/CD no despliega Services propios.
-it.each(labs.filter((l) => l.id !== 'cicd'))('en $id, cada Service calza con los pods de su carga', (lab) => {
+// CI/CD no despliega Services propios. Los de Helm son plantillas: los revisa "make revisar-chart", ya rellenados.
+it.each(labs.filter((l) => l.id !== 'cicd' && l.id !== 'helm'))('en $id, cada Service calza con los pods de su carga', (lab) => {
   const objetos = lab.archivos.filter((f) => /ya?ml$/.test(f.nombre)).flatMap((f) => parseAllDocuments(f.fuente).map((d) => d.toJS()))
   const cargas = objetos.filter((o) => o.spec?.template), servicios = objetos.filter((o) => o.kind === 'Service')
   expect(servicios.length).toBeGreaterThan(0)

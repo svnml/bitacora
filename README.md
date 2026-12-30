@@ -14,6 +14,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [Permissions and network](labs/seguridad/README.md) (RBAC, NetworkPolicy) | Ready |
 | [Autoscaling](labs/autoescalado/README.md) (HPA, PDB, quota) | Ready |
 | [GitOps](labs/gitops/README.md) (Argo CD, in-cluster Git server) | Ready |
+| [Helm](labs/helm/README.md) (own chart, two environments, rollbacks) | Ready |
 | [Blind troubleshooting](labs/diagnostico/README.md) (12 random faults, hints, automatic check) | Ready |
 
 ## Run it
@@ -40,8 +41,9 @@ make desplegar LAB=seguridad        # RBAC and network policies
 make desplegar LAB=autoescalado     # HPA under load
 make desplegar LAB=gitops           # Argo CD syncing from a local Git repository
 make caso                           # Break a small system at random and go find out why
+make desplegar LAB=helm             # one chart, installed for staging and production
 make probar-alertas                 # unit-test the alert rules, no cluster needed
-make revisar                        # validate workflows, manifests and alert rules
+make revisar                        # validate workflows, manifests, the Helm chart and alert rules
 make ci-local                       # run the GitHub Actions workflow locally with act
 make abajo    # delete the cluster
 ```

@@ -1,0 +1,229 @@
+# Explicaciones del chart. "ruta" apunta a un campo, o a un bloque de la plantilla; la web calcula las líneas.
+
+- archivo: Chart.yaml
+  ruta: "name"
+  titulo: "El nombre del paquete"
+  texto: "Un chart es una carpeta con plantillas y valores. Al instalarlo se crea una release, que también tiene nombre: aquí ambas se llaman igual, pero no tienen por qué."
+  siFalta: "Es obligatorio."
+
+- archivo: Chart.yaml
+  ruta: "type"
+  titulo: "Aplicación o biblioteca"
+  texto: "Una \"application\" se instala. Una \"library\" solo presta plantillas a otros charts, útil cuando varios equipos repiten lo mismo."
+  siFalta: "Se asume \"application\"."
+
+- archivo: Chart.yaml
+  ruta: "version"
+  titulo: "La versión del paquete"
+  texto: "Sube cuando cambia algo del chart: una plantilla, un valor por defecto. Es la que se pide al instalar desde un registro."
+  siFalta: "Es obligatorio."
+
+- archivo: Chart.yaml
+  ruta: "appVersion"
+  titulo: "La versión de lo que corre"
+  texto: "Es informativa para Helm, pero este chart la usa como etiqueta de la imagen si nadie indica otra. Cambia aunque el chart siga igual."
+  siFalta: "Habría que escribir la etiqueta de la imagen en los valores."
+
+- archivo: values.yaml
+  ruta: "replicas"
+  titulo: "El valor por defecto"
+  texto: "Se usa solo si nadie lo cambia. El orden, de menor a mayor prioridad: este archivo, los de -f en el orden en que se escriben, y --set."
+  siFalta: "La plantilla escribiría \"replicas:\" vacío. Aquí el esquema lo detiene antes."
+
+- archivo: values.yaml
+  ruta: "imagen"
+  titulo: "Repositorio y etiqueta por separado"
+  texto: "Así el pipeline cambia solo la etiqueta: --set imagen.etiqueta=1.38.1. Vacía, se toma la appVersion."
+  siFalta: "Con la imagen completa en un solo valor, quien cambia la versión tendría que repetir el repositorio."
+
+- archivo: values.yaml
+  ruta: "recursos"
+  titulo: "Un bloque entero como valor"
+  texto: "La plantilla lo copia tal cual. Al combinar con otro archivo, los mapas se mezclan campo por campo; las listas, en cambio, se reemplazan completas."
+  siFalta: "Los pods quedarían sin pedidos ni límites de memoria."
+
+- archivo: values.yaml
+  ruta: "migracion"
+  titulo: "Apagado por defecto"
+  texto: "Lo opcional viene vacío y cada ambiente lo enciende. Aquí solo lo hace el de pruebas."
+  siFalta: "La plantilla fallaría al leer \"comando\" de algo que no existe."
+
+- archivo: values.schema.json
+  ruta: "additionalProperties"
+  titulo: "Nada de valores desconocidos"
+  texto: "Rechaza cualquier valor que no esté en la lista, como \"replicaz\"."
+  siFalta: "Helm ignora los valores que ninguna plantilla usa. Un error al escribir pasa sin aviso y se despliega otra cosa."
+
+- archivo: values.schema.json
+  ruta: "properties.replicas"
+  titulo: "Tipo y límites"
+  texto: "Un número entero de 1 a 10. Se revisa en install, upgrade, lint y template, antes de tocar el clúster."
+  siFalta: "\"replicas: dos\" llegaría hasta Kubernetes, y replicas: 1000 se aplicaría."
+
+- archivo: values.schema.json
+  ruta: "properties.imagen"
+  titulo: "Prohíbe latest"
+  texto: "Con \"latest\" no se sabe qué versión corre, y un rollback volvería a la misma etiqueta."
+  siFalta: "Alguien lo usaría tarde o temprano."
+
+- archivo: values.schema.json
+  ruta: "properties.global"
+  titulo: "Un nombre reservado"
+  texto: "\"global\" es el valor que un chart comparte con sus dependencias. Se permite para poder usar este chart dentro de otro."
+  siFalta: "Al usarlo como dependencia, el esquema lo rechazaría."
+
+- archivo: pruebas.yaml
+  ruta: "titulo"
+  titulo: "Solo lo distinto"
+  texto: "No repite las réplicas ni los recursos: vienen de values.yaml. Al leer este archivo se ve de inmediato qué tiene de especial el ambiente."
+  siFalta: "Los dos ambientes mostrarían la misma página, y es fácil confundirlos."
+
+- archivo: pruebas.yaml
+  ruta: "migracion"
+  titulo: "Primero en pruebas"
+  texto: "Si la migración falla, falla aquí y no en producción."
+  siFalta: "No se crearía el Job."
+
+- archivo: produccion.yaml
+  ruta: "replicas"
+  titulo: "Lo que cambia en producción"
+  texto: "Tres copias. Hay que pasar este archivo en cada upgrade que indique algún valor."
+  siFalta: "Correría una sola copia, el valor por defecto."
+
+- archivo: produccion.yaml
+  ruta: "recursos"
+  titulo: "Se mezcla con los valores base"
+  texto: "Cambia solo los requests. El límite de 32Mi sigue llegando desde values.yaml."
+  siFalta: "Se usarían los pedidos más chicos de values.yaml."
+
+- archivo: _ayudas.tpl
+  ruta: "define libreria.selector"
+  titulo: "Un texto que se reutiliza"
+  texto: "Los archivos que empiezan con guion bajo no crean objetos: guardan trozos con nombre. Este lo usan el Deployment y el Service. No lleva la versión, porque el selector de un Deployment no se puede modificar."
+  siFalta: "Habría que repetir las etiquetas en cada archivo. Con la versión adentro, el primer upgrade que la cambie fallaría con \"field is immutable\"."
+
+- archivo: _ayudas.tpl
+  ruta: "define libreria.etiquetas"
+  titulo: "Todas las etiquetas"
+  texto: "Incluye las del selector y suma la versión y el chart. El guion en {{- borra los espacios y saltos de línea anteriores."
+  siFalta: "Sin etiquetas comunes cuesta encontrar qué objetos son de esta release."
+
+- archivo: _ayudas.tpl
+  ruta: "define libreria.imagen"
+  titulo: "Un valor con reemplazo"
+  texto: "\"default\" usa la appVersion cuando la etiqueta está vacía. Está en un solo lugar porque lo usan tres plantillas."
+  siFalta: "Podrían quedar la página y la migración en versiones distintas."
+
+- archivo: _ayudas.tpl
+  ruta: "define libreria.seguridad"
+  titulo: "Permisos mínimos para todos"
+  texto: "El namespace exige el nivel \"restricted\", y cada contenedor debe cumplirlo."
+  siFalta: "Kubernetes rechazaría los pods."
+
+- archivo: deployment.yaml
+  ruta: "metadata.name"
+  titulo: "El nombre de la release"
+  texto: "Permite instalar el chart varias veces en un mismo namespace sin que choquen los nombres."
+  siFalta: "Con un nombre fijo, la segunda instalación fallaría porque los objetos ya son de otra release."
+
+- archivo: deployment.yaml
+  ruta: "metadata.labels"
+  titulo: "include y nindent"
+  texto: "\"include\" trae el trozo con ese nombre. \"nindent 4\" baja de línea y agrega 4 espacios a cada una. El punto le entrega todos los datos."
+  siFalta: "Con una sangría equivocada, el YAML no se entiende o el campo queda en otro lugar."
+
+- archivo: deployment.yaml
+  ruta: "spec.replicas"
+  titulo: "Un valor en la plantilla"
+  texto: "\".Values\" es la mezcla de values.yaml, los archivos de -f y --set."
+  siFalta: "Todos los ambientes tendrían la misma cantidad de copias."
+
+- archivo: deployment.yaml
+  ruta: "spec.selector"
+  titulo: "Lo que no puede cambiar"
+  texto: "Kubernetes no permite modificar el selector de un Deployment. Por eso usa el trozo corto, sin versión."
+  siFalta: "Es obligatorio."
+
+- archivo: deployment.yaml
+  ruta: "spec.template.metadata.annotations"
+  titulo: "Reinicia cuando cambia la página"
+  texto: "Guarda una huella del ConfigMap. Si el contenido cambia, cambia la huella, y con ella el pod: Kubernetes hace un rolling update."
+  siFalta: "Un upgrade que solo cambia la configuración no reinicia los pods. Los programas que la leen al arrancar seguirían con la antigua."
+
+- archivo: deployment.yaml
+  ruta: "spec.template.spec.containers.0.image"
+  titulo: "Entre comillas"
+  texto: "\"quote\" hace que YAML lea el resultado como texto. No arregla un valor que ya llegó mal: en un archivo, etiqueta: 1.10 sin comillas es el número 1.1. Aquí lo detiene el esquema, que pide un texto."
+  siFalta: "Funciona hasta que un valor trae un signo que YAML interpreta."
+
+- archivo: deployment.yaml
+  ruta: "with .Values.recursos"
+  titulo: "Solo si hay algo"
+  texto: "\"with\" escribe el bloque si el valor no está vacío, y dentro de él el punto pasa a ser ese valor. \"toYaml\" lo copia completo."
+  siFalta: "Con el valor vacío quedaría un \"resources:\" sin contenido."
+
+- archivo: deployment.yaml
+  ruta: "spec.template.spec.containers.0.readinessProbe"
+  titulo: "Lo que Helm espera"
+  texto: "Con --wait, Helm considera listo el despliegue cuando los pods pasan esta revisión."
+  siFalta: "--wait terminaría apenas arranque el proceso, aunque no responda."
+
+- archivo: service.yaml
+  ruta: "spec.selector"
+  titulo: "El mismo trozo que el Deployment"
+  texto: "Los dos usan \"libreria.selector\", así que no se pueden desalinear."
+  siFalta: "Escribirlo dos veces es la forma clásica de terminar con un Service sin pods."
+
+- archivo: service.yaml
+  ruta: "spec.ports.0.targetPort"
+  titulo: "El puerto por nombre"
+  texto: "Apunta al puerto llamado \"http\" del contenedor. Ese número puede cambiar sin tocar el Service."
+  siFalta: "Se usaría el mismo número que \"port\", el 80, donde nadie escucha."
+
+- archivo: configmap.yaml
+  ruta: "data"
+  titulo: "Texto con un valor adentro"
+  texto: "\"html\" convierte los signos especiales, para que un título con < no rompa la página. Este archivo es el que genera la huella del Deployment."
+  siFalta: "No habría página que servir."
+
+- archivo: migracion.yaml
+  ruta: "if .Values.migracion.comando"
+  titulo: "Un objeto opcional"
+  texto: "Un texto vacío cuenta como falso, y entonces la plantilla no escribe nada. Con \"helm template\" se comprueba qué queda."
+  siFalta: "Se crearía un Job sin comando en todos los ambientes."
+
+- archivo: migracion.yaml
+  ruta: "metadata.annotations"
+  titulo: "Un hook: corre en su momento"
+  texto: "\"pre-upgrade\" lo ejecuta antes de actualizar, y Helm espera a que termine. Si falla, no toca el resto. Se borra al terminar bien; si falla, queda para leer sus logs."
+  siFalta: "Se crearía junto con lo demás, y la versión nueva podría arrancar antes de que termine la migración. En el segundo upgrade fallaría, porque un Job no se puede modificar."
+
+- archivo: migracion.yaml
+  ruta: "spec.backoffLimit"
+  titulo: "Sin reintentos"
+  texto: "Una migración a medias puede empeorar si se repite sola. Mejor fallar y que alguien la mire."
+  siFalta: "Kubernetes reintenta hasta 6 veces."
+
+- archivo: migracion.yaml
+  ruta: "spec.activeDeadlineSeconds"
+  titulo: "Un minuto como máximo"
+  texto: "Corta la migración si se queda pegada, por ejemplo esperando un bloqueo."
+  siFalta: "Helm esperaría hasta su propio límite, 5 minutos, y el Job seguiría corriendo."
+
+- archivo: prueba.yaml
+  ruta: "metadata.labels"
+  titulo: "Sin las etiquetas del selector"
+  texto: "La primera versión de este lab las tenía, y el Service habría contado este pod como una copia más."
+  siFalta: "La prueba podría terminar hablando consigo misma."
+
+- archivo: prueba.yaml
+  ruta: "metadata.annotations"
+  titulo: "Solo corre con helm test"
+  texto: "No se crea al instalar. \"helm test libreria\" lo ejecuta y dice si terminó bien."
+  siFalta: "Sin la anotación, sería un pod más del despliegue."
+
+- archivo: prueba.yaml
+  ruta: "spec.containers.0.command"
+  titulo: "Prueba desde adentro"
+  texto: "Pide la página por el nombre del Service, así que revisa DNS, Service y pods a la vez."
+  siFalta: "Es obligatorio."
