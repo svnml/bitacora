@@ -27,17 +27,22 @@ button:disabled { cursor: default; color: var(--tenue); }
 
 /* El aparato. Se define con luz y sombra difusas; sin contornos dibujados. */
 .monitor {
-  /* Grano fino del plástico moldeado. */
-  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .18 0 0 0 0 .1 .55 .55 0 0 -.42'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
+  /* Relieve del molde: ruido usado como altura e iluminado desde arriba a la izquierda.
+     Su gris medio es neutro, así que con soft-light solo aporta luces y sombras. */
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='.6' diffuseConstant='.61' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='235' elevation='55'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23g)'/%3E%3C/svg%3E");
+  /* Amarilleo desigual de los años. */
+  --manchas: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='600'%3E%3Cfilter id='m' x='0' y='0' width='1' height='1' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.002 .003' numOctaves='2' seed='12'/%3E%3CfeColorMatrix values='0 0 0 0 .84 0 0 0 0 .74 0 0 0 0 .5 .9 0 0 0 -.22'/%3E%3C/filter%3E%3Crect width='900' height='600' filter='url(%23m)'/%3E%3C/svg%3E");
   height: 100dvh; display: flex; flex-direction: column; padding: 15px 18px 0;
-  background: var(--grano), radial-gradient(120% 90% at 35% 0, #ddd3ba, #cbc0a4 55%, #aea386);
-  box-shadow: inset 0 2px 3px rgb(255 250 232 / 0.7), inset 0 0 26px rgb(84 70 38 / 0.35);
+  background: var(--grano), var(--manchas) 0 0 / 100% 100%, radial-gradient(110% 100% at 32% -10%, #e9dfc6, #d6cbae 45%, #b5a987);
+  background-blend-mode: soft-light, multiply, normal;
+  box-shadow: inset 0 1px 1px rgb(255 252 240 / 0.8), inset 0 5px 7px -3px rgb(255 250 232 / 0.55), inset 0 -7px 9px -4px rgb(66 53 24 / 0.55), inset 7px 0 9px -6px rgb(255 250 232 / 0.4), inset -8px 0 11px -6px rgb(66 53 24 / 0.45);
 }
 .recorte { position: absolute; width: 0; height: 0; }
 /* La abertura se hunde hacia el vidrio: arriba queda en sombra y abajo recibe luz. */
 .hueco {
   position: relative; flex: 1; min-height: 0; padding: 15px 17px; border-radius: 26px;
-  background: var(--grano), linear-gradient(#9d9276, #b8ad8f 30%, #cdc2a6);
+  background: var(--grano), var(--manchas) 0 0 / 100% 100%, linear-gradient(#a89c7c, #c0b495 30%, #d9ceb1);
+  background-blend-mode: soft-light, multiply, normal;
   box-shadow:
     inset 0 13px 13px -7px rgb(52 42 20 / 0.62), inset 13px 0 15px -9px rgb(52 42 20 / 0.4),
     inset -13px 0 15px -9px rgb(52 42 20 / 0.3), inset 0 -9px 10px -6px rgb(255 248 224 / 0.6),
@@ -66,9 +71,11 @@ button:disabled { cursor: default; color: var(--tenue); }
 .tubo[data-encendido='false']::before { display: none; }
 
 /* Panel frontal */
-.panel { flex: none; height: 44px; display: flex; align-items: center; gap: 18px; padding: 0 12px 0 16px; }
+.panel { position: relative; flex: none; height: 42px; margin-top: 5px; display: flex; align-items: center; gap: 18px; padding: 0 12px 0 16px; }
+/* Junta entre las dos piezas de la carcasa: una rendija oscura con el canto inferior iluminado. */
+.panel::before { content: ''; position: absolute; inset: 0 -18px auto; height: 3px; background: linear-gradient(rgb(40 32 14 / 0.75), rgb(40 32 14 / 0.35) 45%, rgb(255 250 232 / 0.75) 70%, transparent); }
 /* Nombre en relieve, del mismo plástico. */
-.placa { font: 600 14px/1 Arial, Helvetica, sans-serif; letter-spacing: 0.03em; color: #a89d80; text-shadow: 0 -1px 1px rgb(60 48 22 / 0.75), 0 1px 1px rgb(255 250 232 / 0.85); }
+.placa { font: 600 14px/1 Arial, Helvetica, sans-serif; letter-spacing: 0.03em; color: #bfb394; text-shadow: 0 -1px 1px rgb(60 48 22 / 0.75), 0 1px 1px rgb(255 250 232 / 0.85); }
 .ranuras {
   width: min(230px, 30vw); height: 14px; margin: 0 auto;
   background: repeating-linear-gradient(90deg, transparent 0 5px, rgb(70 58 30 / 0.5) 6px, #1d190e 7px 8px, rgb(40 33 16 / 0.9) 9px, rgb(255 250 232 / 0.7) 10px, transparent 11px 12px);
@@ -243,6 +250,7 @@ button:disabled { cursor: default; color: var(--tenue); }
   .goma { padding: 3px; }
   .panel { padding: 0 6px 0 10px; gap: 16px; }
   .ranuras { width: 72px; }
+  .panel::before { inset-inline: -7px; }
   .tubo { padding: 14px 12px; }
   .sim-tablero, .codigo-partes, .indice li > a, .indice li.pendiente { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .indice li > a, .indice li.pendiente { gap: 0; }
