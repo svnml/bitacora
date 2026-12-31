@@ -1,0 +1,70 @@
+# Restaura de verdad cada noche, en un disco temporal. Un respaldo que nunca se probó es una suposición.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: prueba
+  namespace: banco
+spec:
+  schedule: "0 5 * * *"
+  timeZone: America/Santiago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: prueba
+              image: postgres:18.7-alpine
+              command: [sh, /guiones/probar.sh]
+              env:
+                - name: PGDATA
+                  value: /disco/datos
+                - name: ATRASO_MAXIMO
+                  value: "120"
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 192Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: archivo
+                  mountPath: /archivo
+                  readOnly: true
+                - name: guiones
+                  mountPath: /guiones
+                - name: disco
+                  mountPath: /disco
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: archivo
+              persistentVolumeClaim:
+                claimName: archivo
+            - name: guiones
+              configMap:
+                name: guiones
+            - name: disco
+              emptyDir:
+                sizeLimit: 1Gi
+            - name: tmp
+              emptyDir: {}

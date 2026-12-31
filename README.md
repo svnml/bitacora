@@ -17,6 +17,7 @@ A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable m
 | [Helm](labs/helm/README.md) (own chart, two environments, rollbacks) | Ready |
 | [Terraform](labs/terraform/README.md) (own module, remote state, tests) | Ready |
 | [Go API](labs/api/README.md) (Gin, PostgreSQL, concurrency) | Ready |
+| [Backup and recovery](labs/recuperacion/README.md) (PostgreSQL point-in-time recovery) | Ready |
 | [Logs and traces](labs/trazas/README.md) (OpenTelemetry, Loki, Tempo) | Ready |
 | [Blind troubleshooting](labs/diagnostico/README.md) (12 random faults, hints, automatic check) | Ready |
 
@@ -48,6 +49,7 @@ make desplegar LAB=helm             # one chart, installed for staging and produ
 make desplegar LAB=terraform        # per-team namespaces, quotas and access
 make desplegar LAB=api              # Gin and PostgreSQL, sells seats without overselling
 make desplegar LAB=trazas           # follow one purchase across services with OpenTelemetry
+make desplegar LAB=recuperacion     # destroy a database, bring it back to the second, measure the loss
 make dormir LAB=gitops              # free memory without deleting anything; "make despertar" brings it back
 make probar-api                     # test it against a real, temporary PostgreSQL
 make probar-alertas                 # unit-test the alert rules, no cluster needed
@@ -59,7 +61,7 @@ make abajo    # delete the cluster
 ## How it works
 
 - `labs/<name>/manifests/` holds the manifests that are actually deployed.
-- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`, to a Go function, a Terraform block, or a SQL table. The site resolves line numbers from the file itself, and a test fails if a path stops existing.
+- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`, to a Go function, a Terraform block, a SQL table, or a line of a shell script. The site resolves line numbers from the file itself, and a test fails if a path stops existing.
 - `labs/<name>/README.md` is the study guide, readable here or on the site.
 - `web/` is the React app. It is also the workload the Deployment lab runs.
 

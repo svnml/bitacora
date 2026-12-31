@@ -4,6 +4,7 @@ import { colorearGo, ubicarGo } from './go'
 import { colorearHcl, ubicarHcl } from './hcl'
 import { labs, ubicarEn } from './labs'
 import { capitulo, secciones } from './secciones'
+import { colorearGuion, ubicarGuion } from './guion'
 import { colorearSql, ubicarSql } from './sql'
 import { colorear, ubicar, ubicarPlantilla } from './yaml'
 
@@ -76,10 +77,20 @@ it('ubicarSql encuentra tablas y columnas', () => {
   expect(ubicarSql(sql, 'CREATE TABLE z')).toBeNull()
 })
 
+it('ubicarGuion encuentra líneas, bloques y textos', () => {
+  const sh = 'set -eu\nif [ a ]; then\n  if b; then\n    c\n  fi\nfi\ncat <<FIN\nx\nFIN\nd \\\n  e\nif f; then g; fi\nh\n'
+  expect(ubicarGuion(sh, 'if [ a')).toEqual({ desde: 2, hasta: 6 })
+  expect(ubicarGuion(sh, 'if b')).toEqual({ desde: 3, hasta: 5 })
+  expect(ubicarGuion(sh, 'cat')).toEqual({ desde: 7, hasta: 9 })
+  expect(ubicarGuion(sh, 'd ')).toEqual({ desde: 10, hasta: 11 })
+  expect(ubicarGuion(sh, 'if f')).toEqual({ desde: 12, hasta: 12 })
+  expect(ubicarGuion(sh, 'nada')).toBeNull()
+})
+
 it('colorear no pierde texto', () => {
   for (const f of labs.flatMap((l) => l.archivos))
     for (const linea of f.fuente.split('\n'))
-      for (const pintar of [colorear, colorearGo, colorearHcl, colorearSql]) expect(pintar(linea).map((t) => t.valor).join('')).toBe(linea)
+      for (const pintar of [colorear, colorearGo, colorearHcl, colorearSql, colorearGuion]) expect(pintar(linea).map((t) => t.valor).join('')).toBe(linea)
 })
 
 // CI/CD no despliega Services propios. Los de Helm son plantillas: los revisa "make revisar-chart", ya rellenados. Terraform no crea ninguno.

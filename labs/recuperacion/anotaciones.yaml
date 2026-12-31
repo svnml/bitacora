@@ -1,0 +1,133 @@
+# Explicaciones de Recuperación. En los guiones, "ruta" es el comienzo de la línea.
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.containers.0.args"
+  titulo: "Guardar el diario"
+  texto: "PostgreSQL anota cada cambio en un diario, el WAL, antes de tocar los datos. archive_command lo copia afuera. archive_timeout lo entrega al menos cada 30 segundos."
+  siFalta: "Solo tendrías la copia de la noche: hasta un día perdido."
+
+- archivo: postgres.yaml
+  ruta: "PersistentVolumeClaim/spec"
+  titulo: "Otro disco para los respaldos"
+  texto: "Separado del de los datos. Aquí los dos están en tu máquina, así que no protege de perderla: en producción va a otra cuenta y otra región."
+  siFalta: "Al perder el disco perderías también los respaldos."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.initContainers"
+  titulo: "Revisar antes de encender"
+  texto: "Corre antes que PostgreSQL y mira si el disco está vacío."
+  siFalta: "La imagen crearía una base nueva y vacía. La aplicación seguiría escribiendo ahí, como si nada."
+
+- archivo: postgres.yaml
+  ruta: "StatefulSet/spec.template.spec.containers.0.startupProbe"
+  titulo: "Tiempo para repetir el diario"
+  texto: "Hasta 5 minutos sin que Kubernetes lo reinicie."
+  siFalta: "En una recuperación larga lo mataría a la mitad, una y otra vez."
+
+- archivo: archivar.sh
+  ruta: "if [ -f"
+  titulo: "Nunca pisar"
+  texto: "Si ya existe y es igual, todo bien: PostgreSQL a veces repite. Si es distinto, algo anda mal, como dos bases usando el mismo archivo."
+  siFalta: "Una base equivocada destruiría el respaldo de la buena."
+
+- archivo: archivar.sh
+  ruta: "gzip -c"
+  titulo: "Primero con otro nombre"
+  texto: "Un tramo mide 16 MB aunque tenga poco dentro. Comprimido queda en unos 20 KB aquí."
+  siFalta: "Con uno cada 30 segundos serían 46 GB al día."
+
+- archivo: archivar.sh
+  ruta: "mv \"$destino.parcial\""
+  titulo: "Aparece entero o no aparece"
+  texto: "Renombrar es instantáneo."
+  siFalta: "Si se corta a la mitad, quedaría un tramo incompleto que parece bueno."
+
+- archivo: respaldar.sh
+  ruta: "timeout 60"
+  titulo: "Esperar a la base"
+  texto: "Recién encendida, su nombre tarda en resolverse."
+  siFalta: "Pasó al construir este lab: las copias fallaban en silencio justo después de recuperar."
+
+- archivo: respaldar.sh
+  ruta: "pg_basebackup"
+  titulo: "La copia completa"
+  texto: "Copia los archivos con la base funcionando. Lo que cambió mientras tanto se arregla después, con el diario."
+  siFalta: "El diario necesita un punto de partida: solo, no sirve."
+
+- archivo: respaldar.sh
+  ruta: "pg_verifybackup"
+  titulo: "Revisar antes de aceptar"
+  texto: "Compara cada archivo con la suma que quedó anotada. Detecta una copia dañada, y no prueba que se pueda restaurar."
+  siFalta: "Te enterarías el día del desastre."
+
+- archivo: respaldar.sh
+  ruta: "pg_archivecleanup"
+  titulo: "Borrar con cuidado"
+  texto: "Quita solo el diario anterior a la copia más antigua que queda."
+  siFalta: "El disco se llena. Y si borras de más, esa copia queda inútil."
+
+- archivo: restaurar.sh
+  ruta: "base="
+  titulo: "Qué copia usar"
+  texto: "La última que sea anterior a la hora pedida. El diario solo avanza, nunca retrocede."
+  siFalta: "Con una copia posterior no habría forma de volver a ese momento."
+
+- archivo: restaurar.sh
+  ruta: "if [ -d"
+  titulo: "Apartar, no borrar"
+  texto: "Los datos dañados se renombran. Quizás de ahí se rescate algo."
+  siFalta: "Si la restauración falla, no tendrías ni lo malo."
+
+- archivo: restaurar.sh
+  ruta: "cat >>"
+  titulo: "A qué momento volver"
+  texto: "restore_command dice cómo traer cada tramo. recovery_target_time, dónde parar: el +00 al final es UTC. promote, que después acepte escrituras."
+  siFalta: "Sin hora, repite todo, también el error que quieres deshacer."
+
+- archivo: restaurar.sh
+  ruta: "touch"
+  titulo: "La señal"
+  texto: "Con este archivo presente, PostgreSQL arranca recuperando. Al terminar lo borra solo."
+  siFalta: "Arrancaría con la copia sola, ignorando el diario archivado."
+
+- archivo: restaurar.yaml
+  ruta: "spec.template.spec.volumes"
+  titulo: "El disco de la base, prestado"
+  texto: "Se puede montar porque PostgreSQL está apagado. El archivo de respaldos entra en solo lectura."
+  siFalta: "Con la base encendida, los dos escribirían los mismos archivos y se dañaría."
+
+- archivo: probar.sh
+  ruta: "pg_ctl start"
+  titulo: "Una base de verdad, por un momento"
+  texto: "Sin red y con archive_mode=off."
+  siFalta: "Escribiría su propio diario sobre el de la base real."
+
+- archivo: probar.sh
+  ruta: "if [ \"$atraso\""
+  titulo: "No basta con que encienda"
+  texto: "Si falta un tramo, PostgreSQL recupera hasta ahí y no avisa. Lo que delata el problema es que los datos estén viejos."
+  siFalta: "Es la falla 4: todo verde, y el respaldo detenido hace días."
+
+- archivo: prueba.yaml
+  ruta: "spec.schedule"
+  titulo: "Todas las noches"
+  texto: "Dos horas después de la copia. Además te dice cuánto demora restaurar, que es la mitad del RTO."
+  siFalta: "La primera prueba sería durante el desastre."
+
+- archivo: copia.yaml
+  ruta: "spec.jobTemplate.spec.backoffLimit"
+  titulo: "Que se note"
+  texto: "Si falla, queda como fallido. Una alerta debería mirar cuándo fue la última copia buena, no solo si hubo errores."
+  siFalta: "Muchos reintentos esconden un problema que se repite cada noche."
+
+- archivo: preparar.sh
+  ruta: "if [ ! -s"
+  titulo: "Vacío y con respaldos: no"
+  texto: "Esa combinación solo ocurre después de un desastre. Se detiene y espera a una persona."
+  siFalta: "Una base vacía que responde bien es peor que una caída: nadie recibe una alerta."
+
+- archivo: cajero.sh
+  ruta: "if psql"
+  titulo: "Un testigo de afuera"
+  texto: "Anota en su log solo lo que la base confirmó. Así se cuenta lo perdido, sin preguntarle a la base."
+  siFalta: "La base recuperada no sabe qué le falta."

@@ -1,0 +1,61 @@
+# La copia completa de cada noche. Entre una y otra, lo que cuenta es el diario.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: copia
+  namespace: banco
+spec:
+  schedule: "0 3 * * *"
+  timeZone: America/Santiago
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 600
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: copia
+              image: postgres:18.7-alpine
+              command: [sh, /guiones/respaldar.sh]
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: banco
+                      key: respaldador
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: archivo
+                  mountPath: /archivo
+                - name: guiones
+                  mountPath: /guiones
+          volumes:
+            - name: archivo
+              persistentVolumeClaim:
+                claimName: archivo
+            - name: guiones
+              configMap:
+                name: guiones

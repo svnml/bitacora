@@ -1,0 +1,154 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: banco
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: sql
+      port: 5432
+      targetPort: sql
+---
+# Aquí van las copias y el diario. En producción es otro lugar: un almacén como S3, en otra cuenta.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: archivo
+  namespace: banco
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: banco
+  labels:
+    app.kubernetes.io/name: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 60
+      initContainers:
+        - name: preparar
+          image: postgres:18.7-alpine
+          command: [sh, /guiones/preparar.sh]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts: &discos
+            - name: datos
+              mountPath: /var/lib/postgresql
+            - name: archivo
+              mountPath: /archivo
+            - name: guiones
+              mountPath: /guiones
+            - name: socket
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+            - name: guiones
+              mountPath: /docker-entrypoint-initdb.d/inicio.sh
+              subPath: inicio.sh
+      containers:
+        - name: postgres
+          image: postgres:18.7-alpine
+          args:
+            - -c
+            - shared_buffers=32MB
+            - -c
+            - max_connections=20
+            - -c
+            - archive_mode=on
+            - -c
+            - archive_command=sh /guiones/archivar.sh %p %f
+            - -c
+            - archive_timeout=30s
+          env:
+            - name: POSTGRES_USER
+              value: banco
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: banco
+                  key: clave
+            - name: CLAVE_RESPALDO
+              valueFrom:
+                secretKeyRef:
+                  name: banco
+                  key: respaldador
+          ports:
+            - name: sql
+              containerPort: 5432
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          startupProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, banco]
+            periodSeconds: 2
+            failureThreshold: 150
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, banco]
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts: *discos
+      volumes:
+        - name: archivo
+          persistentVolumeClaim:
+            claimName: archivo
+        - name: guiones
+          configMap:
+            name: guiones
+        - name: socket
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: datos
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi

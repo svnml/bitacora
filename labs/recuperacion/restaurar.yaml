@@ -1,0 +1,59 @@
+# No se aplica con el resto: lo crea "make recuperar", con PostgreSQL apagado.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: restaurar
+  namespace: banco
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: restaurar
+          image: postgres:18.7-alpine
+          command: [sh, /guiones/restaurar.sh]
+          env:
+            - name: HASTA
+              valueFrom:
+                configMapKeyRef:
+                  name: objetivo
+                  key: hasta
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/postgresql
+            - name: archivo
+              mountPath: /archivo
+              readOnly: true
+            - name: guiones
+              mountPath: /guiones
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: datos-postgres-0
+        - name: archivo
+          persistentVolumeClaim:
+            claimName: archivo
+        - name: guiones
+          configMap:
+            name: guiones

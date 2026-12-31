@@ -1,6 +1,7 @@
 import { parse } from 'yaml'
 import { colorearGo, ubicarGo } from './go'
 import { colorearHcl, ubicarHcl } from './hcl'
+import { colorearGuion, ubicarGuion } from './guion'
 import { colorearSql, ubicarSql } from './sql'
 import { colorear, esPlantilla, ubicar, ubicarPlantilla, type Rango } from './yaml'
 
@@ -16,7 +17,7 @@ export type Lab = {
   guia: string
 }
 
-const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../labs/terraform/**/*.{tf,tfvars,hcl}', '../../labs/api/**/*.sql', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
+const fuentes = import.meta.glob<string>(['../../labs/**/*.{yaml,yml,md,go}', '!../../labs/**/*_test.go', '../../labs/helm/**/*.{tpl,json}', '../../labs/terraform/**/*.{tf,tfvars,hcl}', '../../labs/api/**/*.sql', '../../labs/recuperacion/**/*.sh', '../../.github/**/*.yml'], { query: '?raw', import: 'default', eager: true })
 
 function leer(ruta: string): string {
   const fuente = fuentes[`../../${ruta}`]
@@ -88,14 +89,18 @@ export const labs: Lab[] = [
     'Sigue una compra por todos los programas que toca, y encuentra dónde se fue el tiempo.',
     ['api/app/trazas/trazas.go', 'api/app/taquilla/taquilla.go', 'trazas/manifests/recolector.yml', 'trazas/manifests/recolector.yaml', 'trazas/manifests/conexion.yaml',
       'trazas/manifests/loki.yml', 'trazas/manifests/tempo.yml', 'observabilidad/manifests/fuentes.yml', 'trazas/manifests/taquilla.yaml'], 'labs'),
+  armar('recuperacion', 'Recuperación',
+    'Borra una base a propósito, vuélvela al segundo que elijas y mide cuánto se perdió.',
+    ['manifests/postgres.yaml', 'manifests/guiones/archivar.sh', 'manifests/guiones/respaldar.sh', 'manifests/guiones/restaurar.sh', 'restaurar.yaml', 'manifests/guiones/probar.sh',
+      'manifests/prueba.yaml', 'manifests/copia.yaml', 'manifests/guiones/preparar.sh', 'manifests/guiones/cajero.sh'], 'labs/recuperacion'),
 ]
 
 export type Bloque = Anotacion & { rango: Rango }
 
 const esHcl = (archivo: string) => /\.(tf|tfvars|hcl)$/.test(archivo)
 export const ubicarEn = (archivo: string, fuente: string, ruta: string) =>
-  (archivo.endsWith('.go') ? ubicarGo : esHcl(archivo) ? ubicarHcl : archivo.endsWith('.sql') ? ubicarSql : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
-export const colorearEn = (archivo: string) => (archivo.endsWith('.go') ? colorearGo : esHcl(archivo) ? colorearHcl : archivo.endsWith('.sql') ? colorearSql : colorear)
+  (archivo.endsWith('.go') ? ubicarGo : esHcl(archivo) ? ubicarHcl : archivo.endsWith('.sql') ? ubicarSql : archivo.endsWith('.sh') ? ubicarGuion : esPlantilla(fuente) ? ubicarPlantilla : ubicar)(fuente, ruta)
+export const colorearEn = (archivo: string) => (archivo.endsWith('.go') ? colorearGo : esHcl(archivo) ? colorearHcl : archivo.endsWith('.sql') ? colorearSql : archivo.endsWith('.sh') ? colorearGuion : colorear)
 
 const calculados = new Map<string, Bloque[]>()
 

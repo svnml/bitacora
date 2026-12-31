@@ -23,6 +23,7 @@ import * as H from '../simuladores/helm'
 import * as TF from '../simuladores/terraform'
 import * as AP from '../simuladores/api'
 import * as TZ from '../simuladores/trazas'
+import * as RE from '../simuladores/recuperacion'
 import type { Mando } from '../simuladores/mando'
 import type { Fase } from '../simuladores/comun'
 
@@ -46,6 +47,7 @@ export type Contexto = {
   terraform: { e: TF.Estado; enviar: (a: TF.Accion) => void }
   api: { e: AP.Estado; enviar: (a: AP.Accion) => void }
   trazas: { e: TZ.Estado; enviar: (a: TZ.Accion) => void }
+  recuperacion: { e: RE.Estado; enviar: (a: RE.Accion) => void }
   efecto: boolean
   brillo: number
   letra: number
@@ -79,6 +81,7 @@ const AYUDA = [
   'caso                abre otro caso (en Diagnóstico); también: pista, responder 2',
   'helm upgrade ...    actualiza la release (en Helm); también: helm history, cortar',
   'terraform plan      compara código y clúster (en Terraform); también: editar, mano',
+  'hasta 15:29         vuelve la base a esa hora (en Recuperación); también: estrategia, desastre, copias',
   'traza 2             abre otra traza (en Logs y trazas); también: tramo, causa',
   'avanzar ana         ejecuta su próximo paso (en API en Go); también: reintentar',
   'correr main         ejecuta el pipeline (en CI/CD); también: correr pr',
@@ -127,11 +130,12 @@ function mandoDe(c: Contexto) {
     case 'terraform': return unir(TF.mando, c.terraform)
     case 'api': return unir(AP.mando, c.api)
     case 'trazas': return unir(TZ.mando, c.trazas)
+    case 'recuperacion': return unir(RE.mando, c.recuperacion)
     default: return null
   }
 }
 /** Órdenes que solo existen en un lab, para decir dónde usarlas. */
-const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado', commit: 'gitops', revertir: 'gitops', sincronizar: 'gitops', caso: 'diagnostico', pista: 'diagnostico', responder: 'diagnostico', helm: 'helm', cortar: 'helm', terraform: 'terraform', editar: 'terraform', mano: 'terraform', perder: 'terraform', avanzar: 'api', reintentar: 'api', traza: 'trazas', tramo: 'trazas', causa: 'trazas' }
+const PROPIAS: Record<string, string> = { escribir: 'statefulset', probar: 'seguridad', carga: 'autoescalado', commit: 'gitops', revertir: 'gitops', sincronizar: 'gitops', caso: 'diagnostico', pista: 'diagnostico', responder: 'diagnostico', helm: 'helm', cortar: 'helm', terraform: 'terraform', editar: 'terraform', mano: 'terraform', perder: 'terraform', avanzar: 'api', reintentar: 'api', traza: 'trazas', tramo: 'trazas', causa: 'trazas', estrategia: 'recuperacion', desastre: 'recuperacion', hasta: 'recuperacion', copias: 'recuperacion' }
 
 function curl(args: string[], c: Contexto): string[] {
   if (c.lab?.id !== 'ingress') return ['curl es del lab de Ingress: cd ingress/simulador']
@@ -406,7 +410,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'helm', 'cortar', 'terraform', 'editar', 'mano', 'perder', 'avanzar', 'reintentar', 'traza', 'tramo', 'causa', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'helm', 'cortar', 'terraform', 'editar', 'mano', 'perder', 'avanzar', 'reintentar', 'traza', 'tramo', 'causa', 'estrategia', 'desastre', 'hasta', 'copias', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas

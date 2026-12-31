@@ -32,6 +32,8 @@ NS_api    := entradas
 CARGA_api := statefulset/postgres deployment/api deployment/cliente
 NS_trazas    := trazas
 CARGA_trazas := deployment/loki deployment/tempo daemonset/recolector
+NS_recuperacion    := banco
+CARGA_recuperacion := statefulset/postgres deployment/cajero
 NS_terraform    := terraform
 CARGA_terraform :=
 NS    := $(NS_$(LAB))
@@ -39,7 +41,7 @@ CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api requisitos-trazas construir-api probar-api escanear-api api clave-api traza buscar-trazas registros revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado dormir despertar pausa abajo \
+.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api requisitos-trazas requisitos-recuperacion recuperar medir construir-api probar-api escanear-api api clave-api traza buscar-trazas registros revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado dormir despertar pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
@@ -128,6 +130,17 @@ requisitos-trazas:
 	$(MAKE) desplegar LAB=api
 	$(MAKE) desplegar LAB=observabilidad
 
+requisitos-recuperacion:
+	@$(KUBECTL) apply -f labs/recuperacion/manifests/namespace.yaml
+	@$(KUBECTL) -n banco get secret banco >/dev/null 2>&1 || \
+	  $(KUBECTL) -n banco create secret generic banco --from-literal=clave="$$(openssl rand -hex 16)" --from-literal=respaldador="$$(openssl rand -hex 16)"
+
+recuperar: ## Vuelve la base del lab de Recuperación a un momento, en UTC, con HASTA="2026-12-30 21:05:00"
+	@./cluster/recuperar.sh "$(HASTA)"
+
+medir: ## Cuenta lo que se perdió y cuánto duró la caída, en los últimos MINUTOS=5
+	@node cluster/medir.mjs $(MINUTOS)
+
 requisitos-helm: $(HELM)
 
 requisitos-terraform:
@@ -171,8 +184,8 @@ requisitos-statefulset:
 	@$(KUBECTL) -n datos get secret postgres >/dev/null 2>&1 || \
 	  $(KUBECTL) -n datos create secret generic postgres --from-literal=clave="$$(openssl rand -hex 16)"
 
-desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform api trazas,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
-	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm, terraform, api o trazas."; exit 1; }
+desplegar: $(if $(filter ingress colas statefulset gitops diagnostico helm terraform api trazas recuperacion,$(LAB)),requisitos-$(LAB)) ## Aplica los manifiestos de un lab, por ejemplo LAB=daemonset
+	@test -n "$(NS)" || { echo "No existe el lab '$(LAB)'. Usa deployment, daemonset, observabilidad, ingress, colas, statefulset, seguridad, autoescalado, gitops, diagnostico, helm, terraform, api, trazas o recuperacion."; exit 1; }
 	@if [ -f labs/$(LAB)/manifests/kustomization.yaml ]; then $(KUBECTL) apply -k labs/$(LAB)/manifests; \
 	elif [ -d labs/$(LAB)/chart ]; then $(KUBECTL) apply -f labs/$(LAB)/manifests/ && for a in pruebas produccion; do \
 	  $(HELM) --kube-context k3d-bitacora upgrade --install libreria labs/$(LAB)/chart -n libreria-$$a \
