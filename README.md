@@ -1,70 +1,94 @@
 # Bitácora
 
-A hands-on Kubernetes and DevOps study platform. Each lab pairs real, runnable manifests with an interactive page that explains them block by block, plus failures to provoke and diagnose. Content is in Spanish.
+A hands-on Kubernetes and DevOps study platform: 16 labs that run on a laptop, break on purpose, and explain themselves. The guides and the site are in Spanish.
 
-| Lab | Status |
-|---|---|
-| [Deployment](labs/deployment/README.md) | Ready |
-| [DaemonSet](labs/daemonset/README.md) | Ready |
-| [Observability](labs/observabilidad/README.md) | Ready |
-| [Ingress with TLS](labs/ingress/README.md) | Ready |
-| [CI/CD](labs/cicd/README.md) | Ready |
-| [Queues and DLQ](labs/colas/README.md) (Go, SQS) | Ready |
-| [StatefulSet and volumes](labs/statefulset/README.md) (Postgres, Secret, CronJob) | Ready |
-| [Permissions and network](labs/seguridad/README.md) (RBAC, NetworkPolicy) | Ready |
-| [Autoscaling](labs/autoescalado/README.md) (HPA, PDB, quota) | Ready |
-| [GitOps](labs/gitops/README.md) (Argo CD, in-cluster Git server) | Ready |
-| [Helm](labs/helm/README.md) (own chart, two environments, rollbacks) | Ready |
-| [Terraform](labs/terraform/README.md) (own module, remote state, tests) | Ready |
-| [Go API](labs/api/README.md) (Gin, PostgreSQL, concurrency) | Ready |
-| [Backup and recovery](labs/recuperacion/README.md) (PostgreSQL point-in-time recovery) | Ready |
-| [Logs and traces](labs/trazas/README.md) (OpenTelemetry, Loki, Tempo) | Ready |
-| [Blind troubleshooting](labs/diagnostico/README.md) (12 random faults, hints, automatic check) | Ready |
+![A distributed trace in the simulator: the slow part is waiting for a database connection, not the query](docs/simulador.webp)
+
+Each lab has the same parts:
+
+- **Real manifests and code**, deployed to a local three-node cluster.
+- **An interactive simulator** of the concept, driven by clicks or by a terminal.
+- **The code explained block by block**, including what goes wrong without each block.
+- **Failures to provoke and diagnose.** The outputs in the guides come from actually breaking the cluster.
+- **Interview questions** and an optional exercise with its solution.
+
+![A shell script explained block by block](docs/codigo.webp)
+
+## Labs
+
+| Area | Lab | What it covers |
+|---|---|---|
+| Kubernetes | [Deployment](labs/deployment/README.md) | Replicas, rolling updates, probes |
+| | [DaemonSet](labs/daemonset/README.md) | One agent per node, taints |
+| | [StatefulSet](labs/statefulset/README.md) | PostgreSQL, volumes, Secret, nightly CronJob |
+| | [Autoscaling](labs/autoescalado/README.md) | HPA, PodDisruptionBudget, quotas |
+| | [Permissions and network](labs/seguridad/README.md) | RBAC, NetworkPolicy, Pod Security |
+| | [Ingress with TLS](labs/ingress/README.md) | Traefik, cert-manager |
+| | [Blind troubleshooting](labs/diagnostico/README.md) | 12 random faults, with hints and an automatic check |
+| Delivery | [CI/CD](labs/cicd/README.md) | GitHub Actions, image scanning, a throwaway test cluster |
+| | [GitOps](labs/gitops/README.md) | Argo CD with an in-cluster Git server |
+| | [Helm](labs/helm/README.md) | Own chart, two environments, rollbacks |
+| | [Terraform](labs/terraform/README.md) | Own module, remote state, tests |
+| Backend | [Go API](labs/api/README.md) | Gin, PostgreSQL, idempotency, concurrency |
+| | [Queues and DLQ](labs/colas/README.md) | Go consumer, SQS, retries |
+| Reliability | [Observability](labs/observabilidad/README.md) | Prometheus, Grafana, tested alert rules |
+| | [Logs and traces](labs/trazas/README.md) | OpenTelemetry, Loki, Tempo |
+| | [Backup and recovery](labs/recuperacion/README.md) | PostgreSQL point-in-time recovery |
+
+Some of what the failures show, measured on the cluster:
+
+- A read-then-write seat counter sold **60 tickets for a 20-seat room**, with no error anywhere. One atomic `UPDATE` fixed it.
+- Rolling out without a shutdown pause dropped **48 requests**. With a 5-second pause, **0 of 6,595**.
+- After an accidental `DELETE`, the database came back in **14 seconds, losing 6 seconds of writes**.
 
 ## Run it
 
-Web only (Node 22):
+The site alone needs Node 22:
 
 ```bash
-make dev
+make dev        # http://localhost:5173
 ```
 
-On a local three-node cluster (Docker, [k3d](https://k3d.io), kubectl):
+The labs need Docker, [k3d](https://k3d.io), kubectl, Node 22, `make` and `openssl`, on Linux x86-64:
 
 ```bash
-make arriba   # create cluster, build image, deploy
-make abrir    # http://localhost:8088
-make desplegar LAB=daemonset        # deploy another lab
-make desplegar LAB=observabilidad   # Prometheus and Grafana, watches the other two
-make desplegar LAB=ingress          # HTTPS at https://bitacora.localhost:8443
-make desplegar LAB=colas            # Go consumer with an SQS emulator
-make cola ORDEN="enviar pedido 5"   # send orders; also: estado, devolver
-make probar-colas                   # unit-test the Go consumer (Go 1.27)
-make desplegar LAB=statefulset      # Postgres with a nightly backup
-make desplegar LAB=seguridad        # RBAC and network policies
-make desplegar LAB=autoescalado     # HPA under load
-make desplegar LAB=gitops           # Argo CD syncing from a local Git repository
-make caso                           # Break a small system at random and go find out why
-make desplegar LAB=helm             # one chart, installed for staging and production
-make desplegar LAB=terraform        # per-team namespaces, quotas and access
-make desplegar LAB=api              # Gin and PostgreSQL, sells seats without overselling
-make desplegar LAB=trazas           # follow one purchase across services with OpenTelemetry
-make desplegar LAB=recuperacion     # destroy a database, bring it back to the second, measure the loss
-make dormir LAB=gitops              # free memory without deleting anything; "make despertar" brings it back
-make probar-api                     # test it against a real, temporary PostgreSQL
-make probar-alertas                 # unit-test the alert rules, no cluster needed
-make revisar                        # validate workflows, manifests, the Helm chart, Terraform and alert rules
-make ci-local                       # run the GitHub Actions workflow locally with act
-make abajo    # delete the cluster
+make arriba                  # create the cluster, build the site, deploy it
+make abrir                   # http://localhost:8088
+make desplegar LAB=api       # deploy another lab; each guide explains the rest
+make ayuda                   # every command
+make abajo                   # delete the cluster
+```
+
+The Terraform lab also needs Terraform 1.17. Go 1.27 is needed to run the Go tests, and makes the API image lighter to build.
+
+**Memory.** With 4 GB for Docker, not all labs fit at once, and the cluster stops responding when it runs out. `make dormir LAB=gitops` stops a lab without deleting anything, and `make despertar LAB=gitops` brings it back.
+
+Everything runs locally and nothing needs a cloud account. These are study labs, not production templates: for example, Grafana has no login, and the backups live on the same machine as the database. Each guide says what would change in production.
+
+## Checks
+
+```bash
+make test            # site, simulators, and explanations
+make probar-api      # Go API against a real, temporary PostgreSQL
+make probar-colas    # Go consumer
+make probar-alertas  # Prometheus alert rules
+make revisar         # workflows, manifests, Helm chart, Terraform and alert rules
+make ci-local        # the whole GitHub Actions workflow, with act
 ```
 
 ## How it works
 
-- `labs/<name>/manifests/` holds the manifests that are actually deployed.
-- `labs/<name>/anotaciones.yaml` attaches an explanation to a YAML path such as `spec.template.spec.containers.0.livenessProbe`, to a Go function, a Terraform block, a SQL table, or a line of a shell script. The site resolves line numbers from the file itself, and a test fails if a path stops existing.
-- `labs/<name>/README.md` is the study guide, readable here or on the site.
-- `web/` is the React app. It is also the workload the Deployment lab runs.
+- `labs/<name>/` holds what is actually deployed, plus `README.md`, the study guide.
+- `labs/<name>/anotaciones.yaml` attaches each explanation to a YAML path, a Go function, a Terraform block, a SQL table or a line of a shell script. The site finds the line numbers in the file itself, and a test fails if the target stops existing, so the explanations cannot silently drift from the code.
+- `web/` is the React app. It is also the workload that the Deployment lab runs.
+- `cluster/` holds the k3d configuration and the scripts behind `make`.
+
+Secrets are generated at random when a lab is deployed, and live only in the cluster.
 
 ## Authorship
 
 Built with Claude Code as a study project: Claude wrote the code and guides under my direction, and I use them to practice and extend the labs. AI-assisted commits carry a `Co-Authored-By` line.
+
+## License
+
+[MIT](LICENSE)
