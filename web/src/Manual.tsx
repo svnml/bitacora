@@ -45,8 +45,9 @@ export function Manual({ cerrar }: { cerrar: () => void }) {
       <div className="manual-columnas">
         <Lista titulo="Las secciones de un lab" filas={secciones.map((s) => [s.id, s.nombre, SECCIONES[s.id]])} />
         <Lista titulo="Con el teclado" filas={[
-          ['v', <><Flecha a="arriba" /><Flecha a="abajo" /></>, 'Recorren el menú, el texto, los bloques de código y los botones.'],
-          ['h', <><Flecha a="izquierda" /><Flecha a="derecha" /></>, 'Cambian de sección. En un simulador, eligen un botón de la fila.'],
+          ['v', <><Flecha a="arriba" /><Flecha a="abajo" /></>, 'Recorren el menú, el texto, el código y los botones.'],
+          ['h', <><Flecha a="izquierda" /><Flecha a="derecha" /></>, 'Cambian de sección, o de botón en un simulador.'],
+          ['zona', <><kbd>Ctrl</kbd><kbd>Alt</kbd></>, 'Ctrl lleva las flechas al menú, y Alt al lab.'],
           ['enter', <kbd>Enter</kbd>, 'Abre o aprieta lo marcado.'],
           ['esc', <kbd>Esc</kbd>, 'Sale de los botones o de la terminal, y vuelve al menú.'],
           ['f1', <kbd>F1</kbd>, 'Abre y cierra esta ayuda.'],

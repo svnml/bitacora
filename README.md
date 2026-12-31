@@ -7,7 +7,7 @@ A hands-on Kubernetes and DevOps study platform: 16 labs that run on a laptop, b
 Each lab has the same parts:
 
 - **Real manifests and code**, deployed to a local three-node cluster.
-- **An interactive simulator** of the concept, driven by clicks, the arrow keys or a terminal.
+- **An interactive simulator** of the concept, driven by clicks, the keyboard or a terminal.
 - **The code explained block by block**, including what goes wrong without each block.
 - **Failures to provoke and diagnose.** The outputs in the guides come from actually breaking the cluster.
 - **Interview questions** and an optional exercise with its solution.

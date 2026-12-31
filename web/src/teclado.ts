@@ -56,6 +56,9 @@ function enLaFila(raiz: Element, desde: Element, paso: Paso) {
     .sort((a, b) => paso * (centro(a.c) - centro(b.c)))[0]?.e
 }
 
+/** Tras usar el mouse el navegador no marcaría el foco, y no se sabría qué zona se eligió. */
+const A_LA_VISTA: FocusOptions & { focusVisible: boolean } = { focusVisible: true }
+
 type Opciones = {
   menu: RefObject<HTMLElement | null>
   pagina: RefObject<HTMLElement | null>
@@ -68,23 +71,64 @@ type Opciones = {
 
 /**
  * Flechas, Enter y Escape. Lo que hacen depende de dónde está el foco: el menú, la página o la terminal,
- * que conserva las suyas para el historial. Enter no se toca: ya abre enlaces y aprieta botones.
+ * que conserva las suyas para el historial. Ctrl elige el menú y Alt la página: al tocarlas solas, o junto con una flecha.
+ * Enter no se toca: ya abre enlaces y aprieta botones.
  */
 export function useFlechas(opciones: Opciones) {
   const vigente = useRef(opciones)
   useEffect(() => { vigente.current = opciones })
   // Un botón que se desactiva al usarlo pierde el foco; se recuerda para seguir desde ahí.
   const ultimo = useRef<HTMLElement | null>(null)
+  /** Ctrl o Alt, mientras esté presionada sin haber usado nada más. */
+  const sola = useRef<string | null>(null)
 
   useEffect(() => {
+    const irAZona = (zona: 'menu' | 'pagina') => {
+      const menu = vigente.current.menu.current!, pagina = vigente.current.pagina.current!
+      const foco = document.activeElement as HTMLElement | null
+      if (foco && (zona === 'menu' ? menu : pagina).contains(foco)) {
+        // Ya estaba ahí por un clic: se vuelve a enfocar para que se vea.
+        if (!foco.matches(':focus-visible')) { foco.blur(); foco.focus({ ...A_LA_VISTA, preventScroll: true }) }
+      } else if (zona === 'menu') {
+        // Al volver con Alt se sigue desde el mismo control.
+        ultimo.current = foco !== pagina && pagina.contains(foco) ? foco : null
+        ;(visibles(menu).find((e) => e.matches('[aria-current="page"]')) ?? visibles(menu)[0])?.focus(A_LA_VISTA)
+      } else (ultimo.current?.isConnected ? ultimo.current : pagina).focus({ ...A_LA_VISTA, preventScroll: true })
+    }
+    const alSoltar = (ev: KeyboardEvent) => {
+      const { menu, pagina, activo } = vigente.current
+      if (!sola.current || ev.key !== sola.current) return
+      sola.current = null
+      if (!activo || !menu.current || !pagina.current) return
+      ev.preventDefault()
+      irAZona(ev.key === 'Control' ? 'menu' : 'pagina')
+    }
+    // Un clic con la tecla presionada, o cambiar de ventana con Alt+Tab, no es elegir una zona.
+    const olvidar = () => { sola.current = null }
     const alTeclear = (ev: KeyboardEvent) => {
       const { menu: m, pagina: p, activo, seccion, alLado, moverBloque } = vigente.current
       const menu = m.current, pagina = p.current
+      const esZona = ev.key === 'Control' || ev.key === 'Alt'
+      if (!esZona) sola.current = null
+      else if (!ev.repeat) sola.current = sola.current ? null : ev.key
+      if (!activo || !menu || !pagina || ev.defaultPrevented || ev.metaKey || (ev.ctrlKey && ev.altKey)) return
+      if (esZona) {
+        if (ev.key === 'Alt') ev.preventDefault() // Algunos navegadores abren su propio menú con Alt.
+        return
+      }
+      const zona = ev.ctrlKey ? 'menu' : ev.altKey ? 'pagina' : null
+      if (zona && (ev.shiftKey || !/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(ev.key))) return
+      if (zona && ev.key === 'Enter') {
+        // Con Ctrl o Alt el navegador abriría otra pestaña o descargaría el enlace.
+        const marcado = document.activeElement as HTMLElement | null
+        if (marcado?.matches(ENFOCABLES) && (zona === 'menu' ? menu : pagina).contains(marcado)) { ev.preventDefault(); marcado.click() }
+        return
+      }
+      if (zona) irAZona(zona)
       const foco = document.activeElement as HTMLElement | null
-      if (!activo || !menu || !pagina || ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey) return
       if (foco?.matches('#orden, [type="range"]')) return
 
-      const alMenu = () => (menu.querySelector<HTMLElement>('a[aria-current="page"]') ?? visibles(menu)[0])?.focus()
+      const alMenu = () => irAZona('menu')
       const aLaPagina = () => { ultimo.current = null; pagina.focus({ preventScroll: true }) }
       const control = foco && foco !== pagina && pagina.contains(foco) ? foco : null
       const enMenu = menu.contains(foco) || (!seccion && foco !== pagina && !control)
@@ -108,11 +152,11 @@ export function useFlechas(opciones: Opciones) {
       if (enMenu) {
         const desde = foco && menu.contains(foco) ? foco : menu.querySelector<HTMLElement>('a[aria-current="page"]')
         if (vertical) { enOtraFila(menu, desde?.getBoundingClientRect() ?? null, vertical, false)?.focus(); return }
-        const grupo = foco?.closest('details')
+        const grupo = desde?.closest('details')
         const vecino = desde && enLaFila(menu, desde, lateral as Paso)
-        if (foco?.matches('summary') && grupo) grupo.open = lateral === 1
+        if (desde?.matches('summary') && grupo) grupo.open = lateral === 1
         else if (vecino) vecino.focus()
-        else if (lateral === 1) aLaPagina()
+        else if (lateral === 1) { if (!zona) aLaPagina() }
         else grupo?.querySelector('summary')?.focus()
         return
       }
@@ -121,7 +165,7 @@ export function useFlechas(opciones: Opciones) {
         // En el simulador los botones van en filas: se elige con las flechas y se aprieta con Enter.
         if (control && seccion === 'simulador') { enLaFila(pagina, control, lateral)?.focus(); return }
         if (seccion && alLado(lateral)) aLaPagina()
-        else if (lateral === -1) alMenu()
+        else if (lateral === -1 && !zona) alMenu()
         return
       }
       if (!vertical) return
@@ -136,6 +180,14 @@ export function useFlechas(opciones: Opciones) {
       else pagina.scrollBy(0, vertical * 72)
     }
     window.addEventListener('keydown', alTeclear)
-    return () => window.removeEventListener('keydown', alTeclear)
+    window.addEventListener('keyup', alSoltar)
+    window.addEventListener('pointerdown', olvidar)
+    window.addEventListener('blur', olvidar)
+    return () => {
+      window.removeEventListener('keydown', alTeclear)
+      window.removeEventListener('keyup', alSoltar)
+      window.removeEventListener('pointerdown', olvidar)
+      window.removeEventListener('blur', olvidar)
+    }
   }, [])
 }
