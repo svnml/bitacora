@@ -5,6 +5,7 @@ IMAGEN_API := $(shell sed -n 's/.*image: \(bitacora-entradas:.*\)/\1/p' labs/api
 IMAGEN_GIT := $(shell sed -n 's/.*image: \(bitacora-git:.*\)/\1/p' labs/gitops/manifests/git.yaml | head -1)
 KUBECTL := kubectl --context k3d-bitacora
 
+REPO ?= bitacora
 LAB ?= deployment
 NS_deployment    := bitacora
 CARGA_deployment := deployment/web
@@ -41,12 +42,18 @@ CARGA := $(CARGA_$(LAB))
 
 CERT_MANAGER := https://github.com/cert-manager/cert-manager/releases/download/v1.22.0/cert-manager.yaml
 
-.PHONY: ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api requisitos-trazas requisitos-recuperacion recuperar medir construir-api probar-api escanear-api api clave-api traza buscar-trazas registros revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado dormir despertar pausa abajo \
+.PHONY: pagina ayuda dev test probar-alertas arriba cluster imagen requisitos-ingress requisitos-statefulset requisitos-gitops requisitos-diagnostico requisitos-helm requisitos-terraform requisitos-api requisitos-trazas requisitos-recuperacion recuperar medir construir-api probar-api escanear-api api clave-api traza buscar-trazas registros revisar-chart probar-terraform caso pista comprobar rendirse probar-casos clave-argocd sql construir-colas requisitos-colas cola probar-colas desplegar abrir estado dormir despertar pausa abajo \
   nombre-imagen construir escanear escanear-colas guardar-imagen revisar revisar-workflows revisar-manifiestos \
   probar-despliegue diagnosticar-despliegue borrar-prueba ci-local
 
 ayuda: ## Muestra los comandos disponibles
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/' | expand -t 17
+
+# GitHub Pages sirve el sitio en /<repositorio>/. No sabe de rutas de React: para cualquier dirección
+# que no sea un archivo entrega 404.html, que aquí es la misma página.
+pagina: ## Construye la versión estática en web/dist, para GitHub Pages
+	cd web && npm run build -- --base=/$(REPO)/
+	cp web/dist/index.html web/dist/404.html
 
 dev: ## Abre la web en modo desarrollo, sin clúster
 	cd web && npm install && npm run dev
@@ -280,7 +287,7 @@ guardar-imagen:
 revisar: revisar-workflows revisar-manifiestos revisar-chart probar-terraform probar-alertas ## Valida workflows, manifiestos, chart, Terraform y alertas, sin clúster
 
 revisar-workflows:
-	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(ACTIONLINT) -color .github/workflows/ci.yml
+	docker run --rm -v $(CURDIR):/repo:ro -w /repo $(ACTIONLINT) -color .github/workflows/ci.yml .github/workflows/pages.yml
 
 # Los tipos de cert-manager no están en el esquema de Kubernetes, por eso se omiten.
 revisar-manifiestos:

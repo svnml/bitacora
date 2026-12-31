@@ -107,7 +107,7 @@ function Guia({ lab, seccion, parte }: { lab: Lab; seccion: Seccion; parte: numb
 function Menu({ ref, entrar, lab, letra, ponerLetra }: { ref: RefObject<HTMLElement | null>; entrar: () => void; lab: Lab | null; letra: number; ponerLetra: (n: number) => void }) {
   return (
     <nav className="menu" aria-label="Contenido" ref={ref}
-      onClick={(ev) => { if ((ev.target as Element).closest('a[href^="/labs/"]')) entrar() }}>
+      onClick={(ev) => { if ((ev.target as Element).closest('a[href*="/labs/"]')) entrar() }}>
       <ul>
         <li><NavLink to="/" end>Inicio</NavLink></li>
         {grupos.map((g) => (
@@ -310,4 +310,4 @@ function App() {
 }
 
 // Sin transiciones: si la página nueva se dibuja después, una flecha rápida cae en la anterior.
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter useTransitions={false}><App /></BrowserRouter></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter basename={import.meta.env.BASE_URL} useTransitions={false}><App /></BrowserRouter></StrictMode>)
