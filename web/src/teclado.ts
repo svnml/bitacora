@@ -64,6 +64,7 @@ type Opciones = {
 /**
  * Flechas, Enter y Escape. Lo que hacen depende de dónde está el foco: el menú, la página o la terminal,
  * que conserva las suyas para el historial. Ctrl elige el menú y Alt la página: al tocarlas solas, o junto con una flecha.
+ * AltGr vale como Alt: en muchos teclados es el Alt de la derecha.
  * Enter no se toca: ya abre enlaces y aprieta botones.
  */
 export function useFlechas(opciones: Opciones) {
@@ -87,28 +88,40 @@ export function useFlechas(opciones: Opciones) {
         ;(visibles(menu).find((e) => e.matches('[aria-current="page"]')) ?? visibles(menu)[0])?.focus(A_LA_VISTA)
       } else (ultimo.current?.isConnected ? ultimo.current : pagina).focus({ ...A_LA_VISTA, preventScroll: true })
     }
+    /** Desde la portada no hay lab abierto: se abre el que esté marcado en el menú. */
+    const alLab = () => {
+      const foco = document.activeElement as HTMLElement | null
+      if (!vigente.current.seccion && foco?.matches('.menu-lab')) foco.click()
+      else irAZona('pagina')
+    }
     const alSoltar = (ev: KeyboardEvent) => {
       const { menu, pagina, activo } = vigente.current
       if (!sola.current || ev.key !== sola.current) return
       sola.current = null
       if (!activo || !menu.current || !pagina.current) return
       ev.preventDefault()
-      irAZona(ev.key === 'Control' ? 'menu' : 'pagina')
+      if (ev.key === 'Control') irAZona('menu')
+      else alLab()
     }
     // Un clic con la tecla presionada, o cambiar de ventana con Alt+Tab, no es elegir una zona.
     const olvidar = () => { sola.current = null }
     const alTeclear = (ev: KeyboardEvent) => {
       const { menu: m, pagina: p, activo, seccion, alLado, moverBloque } = vigente.current
       const menu = m.current, pagina = p.current
-      const esZona = ev.key === 'Control' || ev.key === 'Alt'
+      const esZona = ['Control', 'Alt', 'AltGraph'].includes(ev.key)
       if (!esZona) sola.current = null
       else if (!ev.repeat) sola.current = sola.current ? null : ev.key
       if (!activo || !menu || !pagina || ev.defaultPrevented || ev.metaKey || (ev.ctrlKey && ev.altKey)) return
       if (esZona) {
-        if (ev.key === 'Alt') ev.preventDefault() // Algunos navegadores abren su propio menú con Alt.
+        if (ev.key === 'Alt') {
+          ev.preventDefault() // Algunos navegadores abren su propio menú con Alt.
+          // Se actúa al presionar, porque el navegador puede quedarse con el aviso de que se soltó.
+          // En la terminal se espera: Alt+Tab para copiar algo no debe sacarte de ella.
+          if (!ev.repeat && !document.activeElement?.matches('#orden')) { sola.current = null; alLab() }
+        }
         return
       }
-      const zona = ev.ctrlKey ? 'menu' : ev.altKey ? 'pagina' : null
+      const zona = ev.ctrlKey ? 'menu' : ev.altKey || ev.getModifierState('AltGraph') ? 'pagina' : null
       if (zona && (ev.shiftKey || !/^(Arrow(Up|Down|Left|Right)|Enter)$/.test(ev.key))) return
       if (zona && ev.key === 'Enter') {
         // Con Ctrl o Alt el navegador abriría otra pestaña o descargaría el enlace.
