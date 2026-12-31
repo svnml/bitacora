@@ -24,10 +24,10 @@ Each lab has the same parts:
 | | [Autoscaling](labs/autoescalado/README.md) | HPA, PodDisruptionBudget, quotas |
 | | [Permissions and network](labs/seguridad/README.md) | RBAC, NetworkPolicy, Pod Security |
 | | [Ingress with TLS](labs/ingress/README.md) | Traefik, cert-manager |
+| | [Helm](labs/helm/README.md) | Own chart, two environments, rollbacks |
+| | [GitOps](labs/gitops/README.md) | Argo CD with an in-cluster Git server |
 | | [Blind troubleshooting](labs/diagnostico/README.md) | 12 random faults, with hints and an automatic check |
 | Delivery | [CI/CD](labs/cicd/README.md) | GitHub Actions, image scanning, a throwaway test cluster |
-| | [GitOps](labs/gitops/README.md) | Argo CD with an in-cluster Git server |
-| | [Helm](labs/helm/README.md) | Own chart, two environments, rollbacks |
 | | [Terraform](labs/terraform/README.md) | Own module, remote state, tests |
 | Backend | [Go API](labs/api/README.md) | Gin, PostgreSQL, idempotency, concurrency |
 | | [Queues and DLQ](labs/colas/README.md) | Go consumer, SQS, retries |

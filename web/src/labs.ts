@@ -38,7 +38,7 @@ function armar(id: string, titulo: string, resumen: string, archivos: string[], 
   }
 }
 
-export const labs: Lab[] = [
+const todos: Lab[] = [
   armar('deployment', 'Deployment',
     'Mantiene corriendo la cantidad de copias que pediste y cambia de versión sin cortar el servicio.',
     ['deployment.yaml', 'service.yaml', 'namespace.yaml']),
@@ -94,6 +94,15 @@ export const labs: Lab[] = [
     ['manifests/postgres.yaml', 'manifests/guiones/archivar.sh', 'manifests/guiones/respaldar.sh', 'manifests/guiones/restaurar.sh', 'restaurar.yaml', 'manifests/guiones/probar.sh',
       'manifests/prueba.yaml', 'manifests/copia.yaml', 'manifests/guiones/preparar.sh', 'manifests/guiones/cajero.sh'], 'labs/recuperacion'),
 ]
+
+const DE_KUBERNETES = ['deployment', 'daemonset', 'statefulset', 'autoescalado', 'seguridad', 'ingress', 'helm', 'gitops', 'diagnostico']
+
+/** Los labs como se muestran: primero los de Kubernetes, en orden de estudio. Un lab que no esté en esa lista cae en el segundo grupo. */
+export const grupos: { titulo: string; labs: Lab[] }[] = [
+  { titulo: 'Kubernetes', labs: DE_KUBERNETES.map((id) => todos.find((l) => l.id === id)!) },
+  { titulo: 'Otros labs', labs: todos.filter((l) => !DE_KUBERNETES.includes(l.id)) },
+]
+export const labs = grupos.flatMap((g) => g.labs)
 
 export type Bloque = Anotacion & { rango: Rango }
 

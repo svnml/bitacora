@@ -30,6 +30,16 @@ const en = (id: string | null) => {
 }
 beforeEach(() => en('deployment'))
 
+it('ls agrupa los labs y el número que muestra es el que abre cd', () => {
+  en(null)
+  const lista = ejecutar('ls', c)
+  expect(lista[0]).toBe('Kubernetes')
+  expect(lista).toContain('Otros labs')
+  const filas = lista.filter((f) => /^ +\d/.test(f)).map((f) => f.trim().split(/ +/))
+  expect(filas).toHaveLength(labs.length)
+  for (const [n, id] of filas) { ejecutar(`cd ${n}`, c); expect(c.abrir).toHaveBeenLastCalledWith(id, undefined) }
+})
+
 it('navega entre labs y secciones', () => {
   ejecutar('cd daemonset', c); expect(c.abrir).toHaveBeenLastCalledWith('daemonset', undefined)
   ejecutar('cd 1', c); expect(c.abrir).toHaveBeenLastCalledWith('deployment', undefined)

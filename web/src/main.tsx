@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { BRILLO_MAX, Controles } from './Controles'
 import { Codigo, type Seleccion } from './Codigo'
-import { labs, pendientes, type Lab } from './labs'
+import { grupos, labs, pendientes, type Lab } from './labs'
 import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
 import { useReloj } from './simuladores/comun'
 import * as DS from './simuladores/daemonset'
@@ -62,14 +62,23 @@ function Inicio() {
     <div className="inicio">
       <h1>Bitácora</h1>
       <p className="bajada">Kubernetes y DevOps sobre archivos reales que puedes levantar en tu máquina, romper y volver a arreglar.</p>
-      <ul className="indice">
-        {labs.map((l) => (
-          <li key={l.id}><Link to={rutaDe(l.id)}><strong>{l.titulo}</strong><span>{l.resumen}</span></Link></li>
-        ))}
-        {pendientes.map((l) => (
-          <li key={l.titulo} className="pendiente"><strong>{l.titulo}</strong><span>{l.resumen} Aún no está escrito.</span></li>
-        ))}
-      </ul>
+      {grupos.map((g) => (
+        <section key={g.titulo}>
+          <h2>{g.titulo}</h2>
+          <ul className="indice">
+            {g.labs.map((l) => (
+              <li key={l.id}><Link to={rutaDe(l.id)}><strong>{l.titulo}</strong><span>{l.resumen}</span></Link></li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {pendientes.length > 0 && (
+        <ul className="indice">
+          {pendientes.map((l) => (
+            <li key={l.titulo} className="pendiente"><strong>{l.titulo}</strong><span>{l.resumen} Aún no está escrito.</span></li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -98,12 +107,22 @@ function Menu({ lab, letra, ponerLetra }: { lab: Lab | null; letra: number; pone
     <nav className="menu" aria-label="Contenido">
       <ul>
         <li><NavLink to="/" end>Inicio</NavLink></li>
-        {labs.map((l) => (
-          <li key={l.id}>
-            <Link to={rutaDe(l.id)} className="menu-lab" data-abierto={l === lab}>{l.titulo}</Link>
-            {l === lab && (
-              <ul>{secciones.map((s) => <li key={s.id}><NavLink to={rutaDe(l.id, s.id)}>{s.nombre}</NavLink></li>)}</ul>
-            )}
+        {grupos.map((g) => (
+          <li key={g.titulo}>
+            {/* Con un lab abierto queda desplegado solo su grupo: así el menú cabe en pantallas bajas. */}
+            <details className="grupo" open={!lab || g.labs.includes(lab)}>
+              <summary>{g.titulo}</summary>
+              <ul>
+                {g.labs.map((l) => (
+                  <li key={l.id}>
+                    <Link to={rutaDe(l.id)} className="menu-lab" data-abierto={l === lab}>{l.titulo}</Link>
+                    {l === lab && (
+                      <ul className="menu-secciones">{secciones.map((s) => <li key={s.id}><NavLink to={rutaDe(l.id, s.id)}>{s.nombre}</NavLink></li>)}</ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
           </li>
         ))}
       </ul>

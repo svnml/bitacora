@@ -1,5 +1,5 @@
 import { secciones, type IdSeccion } from '../secciones'
-import { bloquesDe, labs, type Lab } from '../labs'
+import { bloquesDe, grupos, labs, type Lab } from '../labs'
 import type { Seleccion } from '../Codigo'
 import { BRILLO_MAX } from '../Controles'
 import type { Accion as AccionDS, Estado as EstadoDS } from '../simuladores/daemonset'
@@ -348,7 +348,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
     case '': return []
     case 'ayuda': case 'help': case '?': return AYUDA
     case 'ls':
-      return c.lab ? [`Secciones: ${secciones.map((s) => s.id).join('  ')}`, `Archivos:  ${c.lab.archivos.map((a) => a.nombre).join('  ')}`] : labs.map((l, i) => `${i + 1}  ${l.id}`)
+      return c.lab ? [`Secciones: ${secciones.map((s) => s.id).join('  ')}`, `Archivos:  ${c.lab.archivos.map((a) => a.nombre).join('  ')}`] : grupos.flatMap((g) => [g.titulo, ...g.labs.map((l) => `  ${String(labs.indexOf(l) + 1).padStart(2)}  ${l.id}`)])
     case 'cd': case 'abrir': return abrir(resto, c)
     case 'inicio': return abrir('', c)
     case 'ir': {
