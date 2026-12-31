@@ -1,5 +1,5 @@
 # Se construye desde la raíz del repo, porque la web lee los archivos de labs/ y .github/.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
