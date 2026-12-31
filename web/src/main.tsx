@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { BRILLO_MAX, Controles } from './Controles'
 import { Codigo, type Seleccion } from './Codigo'
+import { Manual } from './Manual'
 import { grupos, labs, pendientes, type Lab } from './labs'
 import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
 import { bloqueAlLado, paginaAlLado, useFlechas } from './teclado'
@@ -155,6 +156,28 @@ function App() {
   const [brillo, setBrillo] = useState(() => guardado('brillo', 6, BRILLO_MAX) || 6)
   const [letra, setLetra] = useState(() => guardado('letra', 1, LETRAS.length - 1))
   const [encendido, setEncendido] = useState(true)
+  const [manual, setManual] = useState(false)
+  const antes = useRef<Element | null>(null)
+  const alternarManual = () => {
+    // Con la pantalla apagada no se vería: el botón también la enciende.
+    if (!encendido) setEncendido(true)
+    if (!manual) antes.current = document.activeElement
+    setManual(!manual || !encendido)
+  }
+  const teclaManual = useRef(alternarManual)
+  useEffect(() => { teclaManual.current = alternarManual })
+  useEffect(() => {
+    if (!manual) return void (antes.current as HTMLElement | null)?.focus({ preventScroll: true })
+  }, [manual])
+  useEffect(() => {
+    const alTeclear = (ev: KeyboardEvent) => {
+      if (ev.key !== 'F1' && !(ev.key === 'Escape' && manual && encendido)) return
+      ev.preventDefault()
+      teclaManual.current()
+    }
+    window.addEventListener('keydown', alTeclear)
+    return () => window.removeEventListener('keydown', alTeclear)
+  }, [manual, encendido])
   const [selecciones, setSelecciones] = useState<Record<string, Seleccion>>({})
   const seleccion = lab && (selecciones[lab.id] ?? primera(lab))
 
@@ -198,7 +221,7 @@ function App() {
   const elegir = (s: Seleccion) => { if (lab) setSelecciones((x) => ({ ...x, [lab.id]: s })) }
   const irA = (id: IdSeccion, n = 0) => { if (lab && rutaDe(lab.id, id, n) !== pathname) navegar(rutaDe(lab.id, id, n)) }
   useFlechas({
-    menu, pagina, activo: encendido, seccion: seccion?.id ?? null,
+    menu, pagina, activo: encendido && !manual, seccion: seccion?.id ?? null,
     alLado: (paso) => {
       const p = lab && seccion && paginaAlLado(lab, seccion, parte, paso)
       if (p) irA(p.seccion, p.parte)
@@ -220,6 +243,7 @@ function App() {
       </clipPath></svg>
       <div className="hueco" data-encendido={encendido}><div className="sombra" aria-hidden="true"><i /></div><div className="goma">
       <div className="tubo" data-encendido={encendido} inert={!encendido} style={{ filter: `brightness(${0.52 + brillo * 0.08})` }}>
+        <div className="contenido" inert={manual}>
         <Menu ref={menu} entrar={() => pagina.current?.focus({ preventScroll: true })} lab={lab} letra={letra} ponerLetra={setLetra} />
 
         <main className="pagina" ref={pagina} tabIndex={-1} data-fija={seccion?.id === 'codigo'}>
@@ -276,9 +300,11 @@ function App() {
           ponerBrillo: setBrillo,
           letra: letra + 1, letraMax: LETRAS.length, ponerLetra: (n) => setLetra(n - 1),
         }} />
+        </div>
+        {manual && <Manual cerrar={alternarManual} />}
       </div>
       </div></div>
-      <Controles {...{ encendido, efecto, brillo }} ponerEncendido={setEncendido} ponerEfecto={setEfecto} ponerBrillo={setBrillo} />
+      <Controles {...{ encendido, efecto, brillo }} ponerEncendido={setEncendido} ponerEfecto={setEfecto} ponerBrillo={setBrillo} manual={manual && encendido} alternarManual={alternarManual} />
     </div>
   )
 }

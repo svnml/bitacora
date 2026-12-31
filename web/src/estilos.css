@@ -112,6 +112,12 @@ button:disabled { cursor: default; color: var(--tenue); }
 .tecla-encendido { --alto: linear-gradient(90deg, #4a4843, #302e2a); --hundido: linear-gradient(90deg, #171613, #22211d); }
 .tecla input:checked ~ span:nth-of-type(1), .tecla input:not(:checked) ~ span:nth-of-type(2) { background: var(--alto); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.35); }
 .tecla input:checked ~ span:nth-of-type(2), .tecla input:not(:checked) ~ span:nth-of-type(1) { background: var(--hundido); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5); }
+/* Pulsador de ayuda: hundido mientras la ayuda está abierta. */
+.tecla-ayuda { flex: none; width: 28px; height: 22px; padding: 2px; border: 0; border-radius: 5px; background: #17150e; box-shadow: 0 1px 1px rgb(255 250 232 / 0.75), 0 -1px 2px rgb(60 48 22 / 0.5), inset 0 1px 3px #000; }
+.tecla-ayuda span { display: grid; place-items: center; height: 100%; border-radius: 3px; background: linear-gradient(#ddd3ba, #c0b595); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.45); }
+.tecla-ayuda:active span, .tecla-ayuda[aria-expanded='true'] span { background: linear-gradient(#8d8369, #a2977b); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5); }
+.tecla-ayuda svg { width: 13px; height: 13px; fill: none; stroke: #3f3722; stroke-width: 1.9; stroke-linecap: round; }
+.panel button:focus-visible { outline: 2px solid #2b2616; outline-offset: 3px; }
 .tecla-pixeles svg { fill: #3f3722; }
 .tecla-encendido svg { fill: none; stroke: #efe8d6; stroke-width: 1.7; stroke-linecap: round; }
 
@@ -156,6 +162,23 @@ button:disabled { cursor: default; color: var(--tenue); }
 .menu :focus-visible { outline-offset: -2px; }
 .menu a[aria-current='page']:focus-visible { outline-color: var(--negro); box-shadow: 0 0 0 2px var(--brillo); }
 .menu-lab[data-abierto='true'] { color: var(--brillo); }
+.contenido { display: contents; }
+/* Absoluta y con su área puesta: ocupa la pantalla sin empujar al menú. */
+.manual { position: absolute; inset: 0; grid-area: 1 / 1 / -1 / -1; z-index: 1; overflow-y: auto; padding: 0 0.6rem 0.4rem; background: var(--negro); outline: none; scrollbar-color: var(--tenue) transparent; }
+.manual p { max-width: none; margin-top: 0.2rem; }
+.manual header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.manual header button { border: 2px solid var(--verde); padding: 0.1rem 0.6rem; }
+.manual header button:hover { background: var(--verde); color: var(--negro); text-shadow: none; }
+.manual-columnas { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 2.4rem; margin-top: 0.9rem; }
+.manual h2 { margin: 0; border-bottom: 2px solid var(--tenue); }
+.manual dl { margin: 0.3rem 0 0; }
+.manual dl > div { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.8rem; align-items: center; min-height: 1.55rem; }
+.manual dt { display: flex; gap: 0.3rem; color: var(--brillo); }
+.manual dd { margin: 0; line-height: 1.05; }
+.manual kbd { display: inline-grid; place-items: center; min-width: 1.4rem; height: 1.3rem; padding: 0 0.3rem; border: 2px solid var(--verde); font: inherit; line-height: 1; }
+.manual kbd svg { width: 0.75rem; fill: currentColor; }
+.manual dt > svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.manual dt > .i-pixeles { fill: currentColor; stroke: none; }
 .letra { display: flex; align-items: center; gap: 0.4rem; padding-left: 0.4rem; }
 .letra button { border: 2px solid var(--tenue); padding: 0 0.4rem; min-width: 1.7rem; min-height: 1.5rem; }
 .pagina { min-height: 0; overflow-y: auto; padding: 0 0.8rem 0.8rem 1.2rem; outline: none; scrollbar-color: var(--tenue) transparent; }
@@ -356,6 +379,8 @@ button:disabled { cursor: default; color: var(--tenue); }
   .indice { margin-top: 0.1rem; }
   .indice li > a, .indice li.pendiente { padding-block: 0.12rem; }
   .inicio h1 { font-size: 3rem; }
+  .manual-columnas { gap: 0.5rem 2.4rem; margin-top: 0.5rem; }
+  .manual dl > div { min-height: 1.4rem; }
   .panel::before { inset-inline: -14px; }
   .perilla { transform: scale(0.88); }
 }
@@ -383,6 +408,8 @@ button:disabled { cursor: default; color: var(--tenue); }
   .consultas .opciones { flex-wrap: wrap; }
   .caso, .sim-tablero, .sim-helm, .indice li > a, .indice li.pendiente { grid-template-columns: minmax(0, 1fr); gap: 0.8rem; }
   .indice li > a, .indice li.pendiente { gap: 0; }
+  .manual-columnas { grid-template-columns: minmax(0, 1fr); }
+  .manual dl > div { grid-template-columns: 5.4rem 1fr; padding-block: 0.25rem; }
   .codigo { grid-template-columns: minmax(0, 1fr); }
   .objetivos li { grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0.2rem 0.6rem; }
   .objetivos .grafico { grid-column: 1 / -1; }
