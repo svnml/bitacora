@@ -40,7 +40,7 @@ spec:
               app.kubernetes.io/name: web
       containers:
         - name: web
-          image: bitacora-web:1.19.0
+          image: bitacora-web:1.20.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

@@ -7,7 +7,7 @@ import { Codigo, type Seleccion } from './Codigo'
 import { Manual } from './Manual'
 import { grupos, labs, pendientes, type Lab } from './labs'
 import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
-import { bloqueAlLado, paginaAlLado, useFlechas } from './teclado'
+import { bloqueAlLado, seccionAlLado, useFlechas } from './teclado'
 import { useReloj } from './simuladores/comun'
 import * as DS from './simuladores/daemonset'
 import * as D from './simuladores/deployment'
@@ -223,9 +223,9 @@ function App() {
   useFlechas({
     menu, pagina, activo: encendido && !manual, seccion: seccion?.id ?? null,
     alLado: (paso) => {
-      const p = lab && seccion && paginaAlLado(lab, seccion, parte, paso)
-      if (p) irA(p.seccion, p.parte)
-      return !!p
+      const s = seccion && seccionAlLado(seccion, paso)
+      if (s) irA(s)
+      return !!s
     },
     moverBloque: (paso) => {
       const s = lab && seleccion && bloqueAlLado(lab, seleccion, paso)

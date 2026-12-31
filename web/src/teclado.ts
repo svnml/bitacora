@@ -1,20 +1,12 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import type { Seleccion } from './Codigo'
 import { bloquesDe, type Lab } from './labs'
-import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
+import { secciones, type IdSeccion, type Seccion } from './secciones'
 
 type Paso = 1 | -1
 
-const partesDe = (lab: Lab, s: Seccion) => (s.guia ? capitulo(lab, s.guia)!.partes.length : 1)
-
-/** La página siguiente o anterior de un lab. Una sección con partes, como las fallas, se recorre parte por parte. */
-export function paginaAlLado(lab: Lab, seccion: Seccion, parte: number, paso: Paso): { seccion: IdSeccion; parte: number } | null {
-  const ultima = partesDe(lab, seccion) - 1
-  const destino = Math.min(parte, ultima) + paso
-  if (destino >= 0 && destino <= ultima) return { seccion: seccion.id, parte: destino }
-  const otra = secciones[secciones.indexOf(seccion) + paso]
-  return otra ? { seccion: otra.id, parte: paso === 1 ? 0 : partesDe(lab, otra) - 1 } : null
-}
+/** La sección siguiente o anterior. Las partes de una sección, como las fallas, no cuentan: se eligen bajando a ellas. */
+export const seccionAlLado = (seccion: Seccion, paso: Paso): IdSeccion | undefined => secciones[secciones.indexOf(seccion) + paso]?.id
 
 /** El bloque explicado siguiente o anterior. Al terminar un archivo sigue con el próximo. */
 export function bloqueAlLado(lab: Lab, { archivo, bloque }: Seleccion, paso: Paso): Seleccion | null {
@@ -26,8 +18,8 @@ export function bloqueAlLado(lab: Lab, { archivo, bloque }: Seleccion, paso: Pas
 
 const ENFOCABLES = 'a[href], button:not(:disabled), summary'
 const PLEGADO = 'details:not([open]) > :not(summary)'
-// Las partes se recorren con izquierda y derecha, y la letra con Tab: no son paradas de las flechas.
-const visibles = (raiz: Element) => [...raiz.querySelectorAll<HTMLElement>(ENFOCABLES)].filter((e) => !e.closest(PLEGADO) && !e.closest('.partes, .letra'))
+// De las partes solo es parada la abierta, y desde ella se elige otra. La letra se alcanza con Tab.
+const visibles = (raiz: Element) => [...raiz.querySelectorAll<HTMLElement>(ENFOCABLES)].filter((e) => !e.closest(PLEGADO) && !e.matches('.partes a:not([aria-current]), .letra *'))
 
 type Caja = { left: number; right: number; top: number; bottom: number }
 const centro = (c: Caja) => (c.left + c.right) / 2
@@ -159,6 +151,14 @@ export function useFlechas(opciones: Opciones) {
       }
 
       if (lateral) {
+        const partes = control?.closest('.partes')
+        if (partes) {
+          const todas = [...partes.querySelectorAll<HTMLElement>('a')]
+          const otra = todas[todas.indexOf(control!) + lateral]
+          otra?.focus()
+          otra?.click()
+          return
+        }
         // En el simulador los botones van en filas: se elige con las flechas y se aprieta con Enter.
         if (control && seccion === 'simulador') { enLaFila(pagina, control, lateral)?.focus(); return }
         if (seccion && alLado(lateral)) aLaPagina()

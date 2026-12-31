@@ -92,7 +92,7 @@ const AYUDA = [
   'Tab completa. Flecha arriba repite comandos anteriores. Escape sale de la terminal.',
   'Fuera de la terminal:',
   'arriba, abajo       recorren el menú, el texto, los bloques de código o los botones',
-  'izquierda, derecha  cambian de sección, o de botón en un simulador; en el menú, suben y bajan',
+  'izquierda, derecha  cambian de sección; sobre una falla o un botón, pasan al de al lado; en el menú, suben y bajan',
   'Ctrl, Alt           eligen el menú o el lab; también junto con una flecha',
   'Enter, Escape       abre o aprieta lo marcado; vuelve al menú',
   'F1                  abre la guía de la app, igual que el botón ? del monitor',
