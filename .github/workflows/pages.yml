@@ -3,7 +3,6 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [web/**, labs/**, .github/**, Makefile]
   workflow_dispatch:
 
 permissions:
