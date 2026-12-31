@@ -16,7 +16,7 @@ import * as AP from '../simuladores/api'
 import * as TZ from '../simuladores/trazas'
 import * as RE from '../simuladores/recuperacion'
 import * as A from '../simuladores/autoescalado'
-import { completar, ejecutar, type Contexto } from './comandos'
+import { COMANDOS, completar, ejecutar, type Contexto } from './comandos'
 
 let c: Contexto
 const en = (id: string | null) => {
@@ -29,6 +29,10 @@ const en = (id: string | null) => {
   }
 }
 beforeEach(() => en('deployment'))
+
+it('ningún comando empieza con Z ni X, que con la línea vacía eligen el menú o el lab', () => {
+  expect(COMANDOS.filter((x) => /^[zx]/i.test(x))).toEqual([])
+})
 
 it('ls agrupa los labs y el número que muestra es el que abre cd', () => {
   en(null)

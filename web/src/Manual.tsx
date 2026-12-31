@@ -47,7 +47,7 @@ export function Manual({ cerrar }: { cerrar: () => void }) {
         <Lista titulo="Con el teclado" filas={[
           ['v', <><Flecha a="arriba" /><Flecha a="abajo" /></>, 'Recorren el menú, el texto, el código y los botones.'],
           ['h', <><Flecha a="izquierda" /><Flecha a="derecha" /></>, 'Cambian de sección o botón. En el menú, suben y bajan.'],
-          ['zona', <><kbd>Ctrl</kbd><kbd>Alt</kbd></>, 'Ctrl lleva las flechas al menú, y Alt al lab.'],
+          ['zona', <><kbd>Z</kbd><kbd>X</kbd></>, 'Z lleva las flechas al menú, y X al lab.'],
           ['enter', <kbd>Enter</kbd>, 'Abre o aprieta lo marcado.'],
           ['esc', <kbd>Esc</kbd>, 'Sale de los botones o de la terminal, y vuelve al menú.'],
           ['f1', <kbd>F1</kbd>, 'Abre y cierra esta ayuda.'],

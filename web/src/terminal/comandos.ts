@@ -93,7 +93,7 @@ const AYUDA = [
   'Fuera de la terminal:',
   'arriba, abajo       recorren el menú, el texto, los bloques de código o los botones',
   'izquierda, derecha  cambian de sección; sobre una falla o un botón, pasan al de al lado; en el menú, suben y bajan',
-  'Ctrl, Alt           eligen el menú o el lab; también junto con una flecha',
+  'Z, X                llevan las flechas al menú (Z) o al lab (X)',
   'Enter, Escape       abre o aprieta lo marcado; vuelve al menú',
   'F1                  abre la guía de la app, igual que el botón ? del monitor',
 ]
@@ -416,7 +416,7 @@ export function ejecutar(linea: string, c: Contexto): string[] {
   }
 }
 
-const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'helm', 'cortar', 'terraform', 'editar', 'mano', 'perder', 'avanzar', 'reintentar', 'traza', 'tramo', 'causa', 'estrategia', 'desastre', 'hasta', 'copias', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
+export const COMANDOS = ['ayuda', 'ls', 'cd', 'ir', 'cat', 'explica', 'sig', 'ant', 'kubectl', 'publicar', 'consulta', 'alertas', 'fallar', 'quitar', 'volver', 'curl', 'correr', 'enviar', 'caer', 'devolver', 'estado', 'escribir', 'probar', 'carga', 'commit', 'revertir', 'sincronizar', 'caso', 'pista', 'responder', 'helm', 'cortar', 'terraform', 'editar', 'mano', 'perder', 'avanzar', 'reintentar', 'traza', 'tramo', 'causa', 'estrategia', 'desastre', 'hasta', 'copias', 'crt', 'brillo', 'letra', 'limpiar', 'inicio']
 
 function opciones(previas: string[], c: Contexto): string[] {
   const [orden, ...args] = previas

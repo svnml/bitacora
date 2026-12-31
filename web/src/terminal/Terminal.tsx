@@ -23,7 +23,7 @@ export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) 
   // Escribir en cualquier parte lleva a la terminal, sin quitarles Enter ni espacio a los botones.
   useEffect(() => {
     const alTeclear = (ev: KeyboardEvent) => {
-      if (ev.key.length !== 1 || ev.key === ' ' || ev.ctrlKey || ev.metaKey || ev.altKey) return
+      if (ev.defaultPrevented || ev.key.length !== 1 || ev.key === ' ' || ev.ctrlKey || ev.metaKey || ev.altKey) return
       if (campo.current?.closest('[inert]')) return
       campo.current?.focus({ preventScroll: true })
     }
@@ -56,7 +56,6 @@ export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) 
   }
 
   const alPulsar = (ev: React.KeyboardEvent) => {
-    if (ev.ctrlKey || ev.altKey) return // Con Ctrl o Alt las flechas son del menú o del lab.
     if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
       ev.preventDefault()
       const sig = Math.min(historial.length, Math.max(0, puesto + (ev.key === 'ArrowUp' ? -1 : 1)))
