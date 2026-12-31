@@ -152,12 +152,9 @@ export function useFlechas(opciones: Opciones) {
       if (enMenu) {
         const desde = foco && menu.contains(foco) ? foco : menu.querySelector<HTMLElement>('a[aria-current="page"]')
         if (vertical) { enOtraFila(menu, desde?.getBoundingClientRect() ?? null, vertical, false)?.focus(); return }
-        const grupo = desde?.closest('details')
-        const vecino = desde && enLaFila(menu, desde, lateral as Paso)
-        if (desde?.matches('summary') && grupo) grupo.open = lateral === 1
-        else if (vecino) vecino.focus()
-        else if (lateral === 1) { if (!zona) aLaPagina() }
-        else grupo?.querySelector('summary')?.focus()
+        // De lado se recorre en orden, sin salir nunca del menú: al lab se entra con Enter o con Alt.
+        const items = visibles(menu)
+        items[Math.min(items.length - 1, Math.max(0, items.indexOf(desde!) + lateral))]?.focus()
         return
       }
 
