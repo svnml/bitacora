@@ -153,6 +153,8 @@ button:disabled { cursor: default; color: var(--tenue); }
 .grupo[open] summary::before { content: '-'; }
 .grupo summary:hover { background: var(--verde); color: var(--negro); text-shadow: none; }
 .grupo summary::after, .inicio h2::after { content: ''; flex: 1; border-top: 2px solid var(--tenue); }
+.menu :focus-visible { outline-offset: -2px; }
+.menu a[aria-current='page']:focus-visible { outline-color: var(--negro); box-shadow: 0 0 0 2px var(--brillo); }
 .menu-lab[data-abierto='true'] { color: var(--brillo); }
 .letra { display: flex; align-items: center; gap: 0.4rem; padding-left: 0.4rem; }
 .letra button { border: 2px solid var(--tenue); padding: 0 0.4rem; min-width: 1.7rem; min-height: 1.5rem; }

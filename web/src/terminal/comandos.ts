@@ -89,7 +89,11 @@ const AYUDA = [
   'brillo 8            ajusta el brillo, de 1 a 10',
   'letra +             agranda la letra; "letra -" la achica',
   'limpiar             borra la terminal',
-  'Tab completa. Flecha arriba repite comandos anteriores.',
+  'Tab completa. Flecha arriba repite comandos anteriores. Escape sale de la terminal.',
+  'Fuera de la terminal:',
+  'arriba, abajo       recorren el menú, el texto, los bloques de código o los botones',
+  'izquierda, derecha  cambian de sección, o de botón en un simulador',
+  'Enter, Escape       abre o aprieta lo marcado; vuelve al menú',
 ]
 
 export const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

@@ -3,7 +3,7 @@ import { completar, ejecutar, type Contexto } from './comandos'
 
 type Entrada = { n: number; orden: string | null; salida: string[] }
 
-const BIENVENIDA: Entrada = { n: 0, orden: null, salida: ['Escribe "ayuda" para ver los comandos, o navega con clics.'] }
+const BIENVENIDA: Entrada = { n: 0, orden: null, salida: ['Muévete con las flechas y Enter, o con clics. Escribe "ayuda" para ver los comandos.'] }
 
 export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) {
   const [entradas, setEntradas] = useState([BIENVENIDA])
@@ -66,7 +66,11 @@ export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) 
       const r = completar(linea, c)
       if (r.opciones.length && r.linea === linea) anotar(linea, [r.opciones.join('  ')])
       escribir(r.linea)
-    } else if (ev.key === 'Escape') campo.current?.blur()
+    } else if (ev.key === 'Escape') {
+      // Solo sale de la terminal: si el aviso siguiera, el mismo Escape saltaría al menú.
+      ev.stopPropagation()
+      campo.current?.blur()
+    }
   }
 
   return (
@@ -85,7 +89,7 @@ export function Terminal({ contexto }: { contexto: Omit<Contexto, 'limpiar'> }) 
           <span className="term-eco" aria-hidden="true">
             {linea.slice(0, cursor)}<b className="cursor">{linea[cursor] ?? ' '}</b>{linea.slice(cursor + 1)}
           </span>
-          <input id="orden" ref={campo} value={linea} autoFocus={window.matchMedia?.('(pointer: fine)').matches}
+          <input id="orden" ref={campo} value={linea}
             autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="go"
             aria-label="Comando"
             onChange={(ev) => { setLinea(ev.target.value); setCursor(ev.target.selectionStart ?? ev.target.value.length) }}

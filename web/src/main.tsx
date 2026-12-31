@@ -1,11 +1,12 @@
 import '@fontsource/vt323'
-import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { BRILLO_MAX, Controles } from './Controles'
 import { Codigo, type Seleccion } from './Codigo'
 import { grupos, labs, pendientes, type Lab } from './labs'
 import { capitulo, secciones, type IdSeccion, type Seccion } from './secciones'
+import { bloqueAlLado, paginaAlLado, useFlechas } from './teclado'
 import { useReloj } from './simuladores/comun'
 import * as DS from './simuladores/daemonset'
 import * as D from './simuladores/deployment'
@@ -102,9 +103,10 @@ function Guia({ lab, seccion, parte }: { lab: Lab; seccion: Seccion; parte: numb
   )
 }
 
-function Menu({ lab, letra, ponerLetra }: { lab: Lab | null; letra: number; ponerLetra: (n: number) => void }) {
+function Menu({ ref, entrar, lab, letra, ponerLetra }: { ref: RefObject<HTMLElement | null>; entrar: () => void; lab: Lab | null; letra: number; ponerLetra: (n: number) => void }) {
   return (
-    <nav className="menu" aria-label="Contenido">
+    <nav className="menu" aria-label="Contenido" ref={ref}
+      onClick={(ev) => { if ((ev.target as Element).closest('a[href^="/labs/"]')) entrar() }}>
       <ul>
         <li><NavLink to="/" end>Inicio</NavLink></li>
         {grupos.map((g) => (
@@ -147,6 +149,7 @@ function App() {
   const navegar = useNavigate()
   const { lab, seccion, parte, existe } = leerRuta(pathname)
   const pagina = useRef<HTMLElement>(null)
+  const menu = useRef<HTMLElement>(null)
 
   const [efecto, setEfecto] = useState(() => localStorage.getItem('crt') !== 'off')
   const [brillo, setBrillo] = useState(() => guardado('brillo', 6, BRILLO_MAX) || 6)
@@ -194,6 +197,18 @@ function App() {
 
   const elegir = (s: Seleccion) => { if (lab) setSelecciones((x) => ({ ...x, [lab.id]: s })) }
   const irA = (id: IdSeccion, n = 0) => { if (lab && rutaDe(lab.id, id, n) !== pathname) navegar(rutaDe(lab.id, id, n)) }
+  useFlechas({
+    menu, pagina, activo: encendido, seccion: seccion?.id ?? null,
+    alLado: (paso) => {
+      const p = lab && seccion && paginaAlLado(lab, seccion, parte, paso)
+      if (p) irA(p.seccion, p.parte)
+      return !!p
+    },
+    moverBloque: (paso) => {
+      const s = lab && seleccion && bloqueAlLado(lab, seleccion, paso)
+      if (s) elegir(s)
+    },
+  })
   const sigue = seccion && secciones[secciones.indexOf(seccion) + 1]
   const enlace = lab && sigue && <p className="sigue">Sigue con: <Link to={rutaDe(lab.id, sigue.id)}>{sigue.nombre}</Link></p>
 
@@ -205,7 +220,7 @@ function App() {
       </clipPath></svg>
       <div className="hueco" data-encendido={encendido}><div className="sombra" aria-hidden="true"><i /></div><div className="goma">
       <div className="tubo" data-encendido={encendido} inert={!encendido} style={{ filter: `brightness(${0.52 + brillo * 0.08})` }}>
-        <Menu lab={lab} letra={letra} ponerLetra={setLetra} />
+        <Menu ref={menu} entrar={() => pagina.current?.focus({ preventScroll: true })} lab={lab} letra={letra} ponerLetra={setLetra} />
 
         <main className="pagina" ref={pagina} tabIndex={-1} data-fija={seccion?.id === 'codigo'}>
           {lab && seccion && seleccion ? (
@@ -268,4 +283,5 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>)
+// Sin transiciones: si la página nueva se dibuja después, una flecha rápida cae en la anterior.
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter useTransitions={false}><App /></BrowserRouter></StrictMode>)
