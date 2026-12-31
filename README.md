@@ -2,6 +2,8 @@
 
 A hands-on Kubernetes and DevOps study platform: 16 labs that run on a laptop, break on purpose, and explain themselves. The guides and the site are in Spanish.
 
+**[Try it in your browser](https://svnml.github.io/bitacora/)**. The simulators, guides and annotated code work there; the labs themselves run on your machine.
+
 ![A distributed trace in the simulator: the slow part is waiting for a database connection, not the query](docs/simulador.webp)
 
 Each lab has the same parts:
